@@ -1,8 +1,8 @@
 { lib, ... }:
 let
-  version = "16.0.0";
+  version = "16.3.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "b960f731890a74231c229e5453c4ee7109efb328c4fb63aed8974e347fd1f9c0";
+  dmgSha256 = "19cce7bed3d48a722242ca683bd1bae406b6a87fed520728d1c91dee175b75e4";
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"
@@ -279,7 +279,8 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Karabiner-Elements.app" ]; then
+    _installed=$(/usr/bin/defaults read /Applications/Karabiner-Elements.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null || true)
+    if [ "$_installed" != "${version}" ]; then
       _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
       /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
       echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
