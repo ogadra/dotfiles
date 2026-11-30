@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  version = "2.14.1.0";
-  build = "c0761b27cf";
+  version = "2.14.0.0";
+  build = "d39ace2418";
   dmgUrl = "https://x-r2.raycast-releases.com/Raycast_${version}_${build}_arm64.dmg";
-  dmgSha256 = "a043158c0f68c53104ae486a45f7b2752e3899be661cbd046ee488b02e3e341c";
+  dmgSha256 = "2d16632864409809ee868fa6d86bf6316c3931b8aed57e31ecaf028f748aee29";
 in
 {
   home.activation.installRaycast = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
