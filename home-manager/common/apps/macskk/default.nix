@@ -67,6 +67,7 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         /bin/rm -rf "$_extract" "$_dmg"
         exit 1
       fi
+      /usr/bin/pkill -x macSKK 2>/dev/null || true
       /bin/rm -rf "$_dest"
       /bin/cp -R "$_app" "${installDir}/"
       /usr/bin/hdiutil detach "$_mnt" -quiet
