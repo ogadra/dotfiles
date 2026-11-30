@@ -29,7 +29,6 @@ jobs:
               {"host": "stakataka", "os": "macos-latest", "cfg": "darwinConfigurations"}
             ]
         run: |
-          # A host is affected when its toplevel derivation differs from the one on the base branch
           set -o pipefail
           git fetch --depth=1 origin "$BASE_SHA"
           mkdir "$RUNNER_TEMP/base"
