@@ -32,6 +32,14 @@ user-invocable: true
         - 「道具の使い分け」に挙げた操作
     - 引数
         - 展開済みの値を直書きする
+- `uuidgen`
+    - レーンのセッションIDを決める
+- `mkdir -p ~/.claude/orchestrator-lanes`
+    - 履歴の退避先を作る
+- `mv`
+    - 閉じたレーンの履歴を退避先へ移す
+    - 退避した履歴を元の場所へ戻す
+    - 引数は「レーンの履歴を退避する」の形に限る
 - `ListAgents`
     - 自分のセッション名を調べる
 - `SendMessage`
@@ -129,13 +137,20 @@ herdrは次の操作に使う。
 ### 3. 作業レーンを立てる
 
 ```bash
+uuidgen
+# 出力をレーンのセッションIDとして控え、レーンを起動しなおすときに使う
 herdr tab create --workspace <ws> --cwd <対象リポジトリの絶対パス> --label <task_id> --no-focus
 # 出力の root_pane.pane_id を控える（監視・承認で使う）
-herdr agent start <task_id> --kind claude --pane <pane> -- "<指示ファイルの絶対パス> を読んで従ってください"
+herdr agent start <task_id> --kind claude --pane <pane> -- --session-id <セッションID> -n orch-<task_id> "<指示ファイルの絶対パス> を読んで従ってください"
 ```
 
 - 起動引数
-    - 指示ファイルのパスを読ませる1行だけにする
+    - `--session-id`
+        - 控えたセッションID
+    - `-n`
+        - `claude -r` の候補で、ユーザーがレーンだと見分けるための名前
+    - プロンプト
+        - 指示ファイルのパスを読ませる1行だけにする
 - `herdr agent start` がtimeoutを返した場合
     - `herdr agent get <pane>` でclaudeが起動したかを確かめる
     - 起動していた場合
@@ -145,26 +160,29 @@ herdr agent start <task_id> --kind claude --pane <pane> -- "<指示ファイル�
 
 #### レーンを起動しなおす
 
-`herdr pane process-info <pane>` で、paneがshellへ戻っていることを確かめてから進める。
+起動しなおすpaneを用意する。
 
-1. 指示ファイルのパスを渡したセッションを、対象リポジトリの履歴から探す
-    - 次の `jq` でセッションIDを引く
-        - `<履歴のディレクトリ名>` には、対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる
+- タブが残っている場合
+    - `herdr pane process-info <pane>` で、paneがshellへ戻っていることを確かめる
+- ユーザーかワーカーがタブを閉じた場合
+    1. 「3. 作業レーンを立てる」と同じ `herdr tab create` でタブを作る
+    2. 新しいpaneを控える
+
+次に、控えたセッションIDの履歴があるかを調べる。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
+
+```bash
+jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/<セッションID>.jsonl
+```
+
+- 履歴がある場合
+    - 次のコマンドでそのセッションを開く
 
     ```bash
-    jq -rn --arg p "<指示ファイルの絶対パス>" '[inputs | select(.type == "user" and (.message.content | tostring | contains($p))) | {s: .sessionId, t: .timestamp}] | max_by(.t) | .s // empty' ~/.claude/projects/<履歴のディレクトリ名>/*.jsonl
+    herdr agent start <task_id> --kind claude --pane <pane> -- --resume <セッションID>
     ```
 
-2. 起動する
-    - セッションIDが出た場合
-        - 同じpaneでそのセッションを再開する
-
-        ```bash
-        herdr agent start <task_id> --kind claude --pane <pane> -- --resume <セッションID>
-        ```
-
-    - 何も出なかった場合
-        - 同じpaneで、「3. 作業レーンを立てる」と同じ `herdr agent start` を実行する
+- 履歴が無い場合
+    - 「3. 作業レーンを立てる」と同じ `herdr agent start` を同じセッションIDで実行する
 
 ### 4. 裏取りレーンを立てる
 
@@ -178,6 +196,7 @@ herdr agent start <task_id> --kind claude --pane <pane> -- "<指示ファイル�
         - 「裏取りレーンへ渡す指示文の雛形」に、「6. 監視、裏取り、ユーザーへの中継」で挙げた確かめる内容を書き足す
 - 閉じるとき
     - `[orchestrator:verify ...]` の結果を受けたら、`herdr tab close` で閉じる
+    - 続けて「レーンの履歴を退避する」の手順を実行する
 
 ### 5. レーンのセッション名を控える
 
@@ -305,7 +324,30 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 3. 後片付けの結果を確かめる裏取りレーンを立てる
 4. `herdr tab close` でタブを閉じる
 
-ユーザーが自分でタブを閉じたら、親はそのレーンを控えた一覧から外す。
+どの種類のレーンも、親が `herdr tab close` でタブを閉じたら、続けて「レーンの履歴を退避する」の手順を実行する。
+
+終了条件を満たす前にユーザーかワーカーがタブを閉じたら、`AskUserQuestion` で次の2択を聞く。
+
+- レーンを起動しなおす
+    - 「レーンを起動しなおす」の手順に従う
+- レーンを起動しなおさない
+    - そのレーンを控えた一覧から外す
+    - 「レーンの履歴を退避する」の手順を実行する
+
+#### レーンの履歴を退避する
+
+`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。
+
+```bash
+mkdir -p ~/.claude/orchestrator-lanes
+mv ~/.claude/projects/<履歴のディレクトリ名>/<セッションID>.jsonl ~/.claude/orchestrator-lanes/
+```
+
+退避したレーンを起動しなおすときは、先に履歴を戻してから「レーンを起動しなおす」の手順に従う。
+
+```bash
+mv ~/.claude/orchestrator-lanes/<セッションID>.jsonl ~/.claude/projects/<履歴のディレクトリ名>/
+```
 
 ## ワーカーへ渡す指示文の雛形
 
@@ -367,9 +409,7 @@ task_id: <task_id>
 - イベントも報告も無いまま沈黙したレーン
     - `herdr agent get <pane>` で在否を確認する
     - 不在の場合
-        - `herdr pane process-info <pane>` でshellへ戻ったことを確かめる
-        - 次のコマンドをpaneへ送って復旧する
-            - `env -u CLAUDE_CODE_CHILD_SESSION -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_BRIDGE_SESSION_ID -u CLAUDE_CODE_MESSAGING_SOCKET -u CLAUDE_CODE_MESSAGING_TOKEN -u CLAUDE_CODE_ENTRYPOINT claude --continue`
+        - 「レーンを起動しなおす」の手順に従う
 - 親が `AskUserQuestion` などで入力中にレーンの報告が届いた場合
     - 入力が終わってから報告を処理する
 
