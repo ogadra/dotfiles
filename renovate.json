@@ -60,11 +60,12 @@
     },
     {
       "customType": "regex",
-      "description": "Track the Raycast version",
+      "description": "Track the Raycast 2 version, whose four-part versions need loose versioning",
       "managerFilePatterns": ["home-manager/common/apps/raycast/default.nix"],
       "matchStrings": ["version = \"(?<currentValue>[^\"]+)\";"],
       "datasourceTemplate": "custom.raycast",
-      "depNameTemplate": "raycast"
+      "depNameTemplate": "raycast",
+      "versioningTemplate": "loose"
     }
   ],
   "customDatasources": {
@@ -73,7 +74,7 @@
       "transformTemplates": ["{\"releases\": [{\"version\": version}]}"]
     },
     "raycast": {
-      "defaultRegistryUrlTemplate": "https://releases.raycast.com/releases/latest",
+      "defaultRegistryUrlTemplate": "https://x.raycast-releases.com/releases/latest",
       "transformTemplates": ["{\"releases\": [{\"version\": version}]}"]
     }
   },
