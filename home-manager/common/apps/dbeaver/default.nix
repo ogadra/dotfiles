@@ -1,8 +1,8 @@
 { config, lib, ... }:
 let
-  version = "26.1.0";
+  version = "26.2.5.2";
   dmgUrl = "https://dbeaver.io/files/${version}/dbeaver-ce-${version}-macos-aarch64.dmg";
-  dmgSha256 = "b3e350e61a7736242927f6f79a9ec5763879ac499fd549d2cff022e59e37a848";
+  dmgSha256 = "84aa5edce7f78aa7c9bac8204956968cbdc6e194208a5654134ccbc6e29af60e";
 in
 {
   home.activation.installDBeaver = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
