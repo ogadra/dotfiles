@@ -42,5 +42,6 @@ let
 in
 {
   home.stateVersion = "25.11";
+  home.sessionVariables.CI_PROBE = "1";
   imports = appConfigs ++ commonConfigs;
 }
