@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 let
   version = "16.3.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
@@ -279,8 +279,8 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    _installed=$(/usr/bin/defaults read /Applications/Karabiner-Elements.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null || true)
-    if [ "$_installed" != "${version}" ]; then
+    _stamp="${config.xdg.stateHome}/dotfiles/apps/karabiner-elements.version"
+    if [ ! -d "/Applications/Karabiner-Elements.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
       _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
       /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
       echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
@@ -289,6 +289,8 @@ in
       /usr/bin/sudo /usr/sbin/installer -pkg "$_mnt/Karabiner-Elements.pkg" -target /
       /usr/bin/hdiutil detach "$_mnt" -quiet
       rm -f "$_dmg"
+      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
+      printf '%s\n' "${version}" > "$_stamp"
     fi
   '';
 }
