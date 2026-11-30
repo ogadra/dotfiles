@@ -26,6 +26,7 @@ let
     ./settings/pointing
     ./settings/screensaver.nix
     ./settings/screenshot.nix
+    ./settings/sleep.nix
     ./settings/softwareupdate.nix
     ./settings/spaces.nix
     ./settings/symbolichotkeys.nix

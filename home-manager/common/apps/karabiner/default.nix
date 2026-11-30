@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   version = "16.3.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
@@ -12,6 +17,13 @@ let
     type = "frontmost_application_unless";
     bundle_identifiers = emacsLikeExcludedApps;
   };
+
+  sleepNow = pkgs.writeShellScript "karabiner-sleep-now" ''
+    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 0
+    /usr/bin/pmset sleepnow
+    /bin/sleep 5
+    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
+  '';
 
   mkEmacsLike = from: to: {
     type = "basic";
@@ -114,6 +126,22 @@ let
         ];
 
         complex_modifications.rules = [
+          {
+            description = "Sleep with Control+F11";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f11";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${sleepNow}"; } ];
+              }
+            ];
+          }
           {
             description = "New Rule for HHKB";
             manipulators = [
