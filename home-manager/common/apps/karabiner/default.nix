@@ -279,7 +279,8 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Karabiner-Elements.app" ]; then
+    _installed=$(/usr/bin/defaults read /Applications/Karabiner-Elements.app/Contents/Info.plist CFBundleShortVersionString 2>/dev/null || true)
+    if [ "$_installed" != "${version}" ]; then
       _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
       /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
       echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
