@@ -1,8 +1,8 @@
 { lib, ... }:
 let
-  version = "16.0.0";
+  version = "17.0.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "b960f731890a74231c229e5453c4ee7109efb328c4fb63aed8974e347fd1f9c0";
+  dmgSha256 = "97730c7d4dc831cf2fb5b5ee534ed19f885b205bf8470bf6b201f932046a53aa";
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"
