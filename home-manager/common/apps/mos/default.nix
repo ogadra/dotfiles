@@ -1,7 +1,6 @@
 { config, lib, ... }:
 let
   version = "4.2.1";
-  # Build timestamp in the release asset name, which the version alone cannot derive
   build = "20260531.1";
   zipUrl = "https://github.com/Caldis/Mos/releases/download/${version}/Mos.Versions.${version}-${build}.zip";
   zipSha256 = "2ea69e96f092e44dada93a55bda1cddab3329c527bbd5f06e00dfb78e953960a";
