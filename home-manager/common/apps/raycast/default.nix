@@ -14,11 +14,15 @@ in
       echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
       _mnt=$(/usr/bin/mktemp -d /tmp/raycast-mnt-XXXXXX)
       /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -nobrowse -quiet
+      _running=0
+      /usr/bin/pgrep -x Raycast >/dev/null && _running=1
+      /usr/bin/pkill -x Raycast 2>/dev/null || true
       /bin/rm -rf "/Applications/Raycast.app"
       /bin/cp -R "$_mnt/Raycast.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/Raycast.app
       /usr/bin/hdiutil detach "$_mnt" -quiet
       rm -f "$_dmg"
+      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/Raycast.app
       /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
       printf '%s\n' "${version}" > "$_stamp"
     fi
