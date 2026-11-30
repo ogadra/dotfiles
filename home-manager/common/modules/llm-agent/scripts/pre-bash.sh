@@ -32,6 +32,7 @@ if OUT=$(printf '%s' "$CMD" | "$SCRIPT_DIR/send-text.sh"); then
     [ "$HAS_SUDO" = 1 ] || deny "only commands with sudo go to another tab. Send other commands to your own pane (${HERDR_PANE_ID:-herdr pane current}) as '! <command>'."
     exit 0
   fi
+  [ "$HAS_SUDO" = 0 ] || deny "a command with sudo goes to another tab. Open one with herdr tab create --workspace <ws> --cwd <dir> --label cmd --no-focus and send it to that tab's root pane."
   SCREEN=$(herdr pane read "$PANE" --source visible) || deny "could not read pane $PANE to check its input box."
   BOX=$(printf '%s\n' "$SCREEN" | awk '/^───/ { prev = cur; cur = NR } { line[NR] = $0 } END { for (i = prev + 1; i < cur; i++) print line[i] }' | sed -e 's/^❯//' -e 's/^!//' -e 's/\xc2\xa0//g')
   [ -z "${BOX//[[:space:]]/}" ] || deny "the input box of pane $PANE already has text the user typed. Ask the user to send or clear it, then try again."
