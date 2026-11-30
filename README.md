@@ -8,10 +8,14 @@
 |---|---|---|
 | `bisharp` | NixOS (KDE Plasma 6) | x86_64-linux |
 | `xurkitree` | NixOS (KDE Plasma 6) | x86_64-linux |
-| `latias` | macOS (nix-darwin) | x86_64-darwin |
 | `stakataka` | macOS (nix-darwin) | aarch64-darwin |
+| `wormadam` | macOS (nix-darwin) | aarch64-darwin |
 
 ## セットアップ
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/ogadra/dotfiles/main/scripts/bootstrap.sh) <profile>
+```
 
 ```bash
 # 適用

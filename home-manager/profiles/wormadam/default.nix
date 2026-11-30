@@ -1,18 +1,23 @@
 { ... }:
 let
-  # GUI Applications (cross-platform)
+  # GUI Applications
   appConfigs = [
     ../../common/apps/1password
-    ../../common/apps/editor
-    ../../common/apps/espanso
+    ../../common/apps/alt-tab
+    ../../common/apps/chrome
+    ../../common/apps/discord
+    ../../common/apps/editor/emacs
     ../../common/apps/karabiner
     ../../common/apps/macskk
+    ../../common/apps/mos
     ../../common/apps/raycast
+    ../../common/apps/shottr
     ../../common/apps/terminal
   ];
 
-  # CLI tools (cross-platform)
+  # CLI tools
   commonConfigs = [
+    ../../common/cli/bat
     ../../common/cli/direnv
     ../../common/cli/git
     ../../common/cli/gh
@@ -20,6 +25,7 @@ let
     ../../common/cli/gitleaks
     ../../common/cli/gnumake
     ../../common/cli/gomi
+    ../../common/cli/hunk
     ../../common/cli/ccusage
     ../../common/cli/claude-code
     ../../common/cli/fish

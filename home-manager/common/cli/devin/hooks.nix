@@ -1,4 +1,6 @@
 {
+  pkgs,
+  inputs,
   isucon ? false,
 }:
 let
@@ -63,6 +65,7 @@ in
   scripts = {
     ".config/devin/scripts/pre-bash.sh" = mkScript (shared + "/scripts/pre-bash.sh");
     ".config/devin/scripts/normalize.sh" = mkScript (shared + "/scripts/normalize.sh");
+    ".config/devin/scripts/send-text.sh" = mkScript (shared + "/scripts/send-text.sh");
     ".config/devin/scripts/rtk-hook.sh" = mkScript (shared + "/scripts/rtk-hook.sh");
     ".config/devin/scripts/herdr-name-tab.sh" = mkScript (shared + "/scripts/herdr-name-tab.sh");
     ".config/devin/scripts/ensure-trailing-newline.sh" = mkScript (
@@ -81,11 +84,15 @@ in
     ".config/devin/scripts/git/block-rewrite-pushed.sh" = mkScript (
       shared + "/scripts/git/block-rewrite-pushed.sh"
     );
+    ".config/devin/scripts/git/block-unsigned-commit.sh" = mkScript (
+      shared + "/scripts/git/block-unsigned-commit.sh"
+    );
     ".config/devin/scripts/git/block-clone.sh" = mkScript (shared + "/scripts/git/block-clone.sh");
     ".config/devin/scripts/git/block-worktree-outside.sh" = mkScript (
       shared + "/scripts/git/block-worktree-outside.sh"
     );
     ".config/devin/scripts/gh/check.sh" = mkScript (shared + "/scripts/gh/check.sh");
+    ".config/devin/scripts/gh/lib.sh" = mkScript (shared + "/scripts/gh/lib.sh");
     ".config/devin/scripts/gh/block-repo-clone.sh" = mkScript (
       shared + "/scripts/gh/block-repo-clone.sh"
     );
@@ -114,7 +121,11 @@ in
         ".config/devin/scripts/git/block-bulk-add.sh" = mkScript (
           shared + "/scripts/git/block-bulk-add.sh"
         );
-        ".config/devin/scripts/gh/block-pr-body.sh" = mkScript (shared + "/scripts/gh/block-pr-body.sh");
+        ".config/devin/scripts/gh/block-pr-body".source =
+          import (shared + "/scripts/gh/block-pr-body.nix")
+            {
+              inherit pkgs inputs;
+            };
       }
   );
 }

@@ -1,4 +1,4 @@
-{ lib, ... }:
+{ config, lib, ... }:
 let
   # The nixpkgs build is ad-hoc signed, so its cdhash shifts on every rebuild and TCC grants like screen recording lapse with it; the official build is notarized and identified by TeamIdentifier, so the grants stick
   version = "11.4.3";
@@ -108,15 +108,19 @@ in
   };
 
   home.activation.installAltTab = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/AltTab.app" ]; then
+    _stamp="${config.xdg.stateHome}/dotfiles/apps/alt-tab.version"
+    if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
       _zip=$(mktemp /tmp/alttab-XXXXXX.zip)
       /usr/bin/curl -L -o "$_zip" "${zipUrl}"
       echo "${zipSha256}  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
       _dir=$(/usr/bin/mktemp -d /tmp/alttab-dir-XXXXXX)
       /usr/bin/unzip -q "$_zip" -d "$_dir"
+      /bin/rm -rf "/Applications/AltTab.app"
       /bin/cp -R "$_dir/AltTab.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/AltTab.app
       rm -rf "$_zip" "$_dir"
+      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
+      printf '%s\n' "${version}" > "$_stamp"
     fi
   '';
 

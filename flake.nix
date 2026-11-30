@@ -29,6 +29,21 @@
       url = "github:wez/wezterm?dir=nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    pyproject-nix = {
+      url = "github:pyproject-nix/pyproject.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    uv2nix = {
+      url = "github:pyproject-nix/uv2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.pyproject-nix.follows = "pyproject-nix";
+    };
+    pyproject-build-systems = {
+      url = "github:pyproject-nix/build-system-pkgs";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.pyproject-nix.follows = "pyproject-nix";
+      inputs.uv2nix.follows = "uv2nix";
+    };
   };
 
   outputs =
@@ -42,7 +57,6 @@
     let
       supportedSystems = [
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
@@ -120,14 +134,14 @@
       };
 
       darwinConfigurations = {
-        latias = darwinSystem (darwinSystemArgs {
-          system = "x86_64-darwin";
-          profile = "latias";
-          username = "ogadra";
-        });
         stakataka = darwinSystem (darwinSystemArgs {
           system = "aarch64-darwin";
           profile = "stakataka";
+          username = "ogadra";
+        });
+        wormadam = darwinSystem (darwinSystemArgs {
+          system = "aarch64-darwin";
+          profile = "wormadam";
           username = "ogadra";
         });
       };
