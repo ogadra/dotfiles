@@ -26,6 +26,7 @@ let
     ../../common/cli/gitleaks
     ../../common/cli/gnumake
     ../../common/cli/gomi
+    ../../common/cli/hk
     ../../common/cli/hunk
     ../../common/cli/ccusage
     ../../common/cli/claude-code
