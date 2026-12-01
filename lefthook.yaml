@@ -4,9 +4,9 @@ pre-commit:
   commands:
     01_secrets:
       run: gitleaks protect --staged -v
-    02_platform:
+    02_ast_grep:
       glob: "*.nix"
-      run: ast-grep scan --rule .ast-grep/no-isdarwin.yml {staged_files}
+      run: ast-grep scan {staged_files}
     03_comments:
       glob: "*.{nix,sh,zsh,py,yml,yaml,toml,pl}"
       run: |
