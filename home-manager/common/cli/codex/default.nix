@@ -89,8 +89,7 @@ in
       source = ./default.rules;
       force = true;
     };
-    ".codex/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".codex/config/.gitconfig".source = shared + "/.gitconfig";
     ".codex/AGENTS.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;

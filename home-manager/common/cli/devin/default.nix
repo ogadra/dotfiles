@@ -49,8 +49,7 @@ in
   home.packages = [ devin-cli ];
 
   home.file = {
-    ".config/devin/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".config/devin/config/.gitconfig".source = shared + "/.gitconfig";
     ".config/devin/AGENTS.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;

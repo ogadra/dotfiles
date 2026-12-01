@@ -33,8 +33,7 @@ in
   home.file = {
     ".claude/settings.json".text = settingsJson;
     ".claude/themes/nerv.json".source = ./themes/nerv.json;
-    ".claude/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".claude/config/.gitconfig".source = shared + "/.gitconfig";
     ".claude/CLAUDE.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;
