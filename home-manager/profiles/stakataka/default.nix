@@ -7,6 +7,7 @@ let
     ../../common/apps/dbeaver
     ../../common/apps/editor
     ../../common/apps/espanso
+    ../../common/apps/hammerspoon
     ../../common/apps/karabiner
     ../../common/apps/macskk
     ../../common/apps/mos
