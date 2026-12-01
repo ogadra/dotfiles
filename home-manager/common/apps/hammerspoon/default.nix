@@ -16,6 +16,7 @@ in
   };
 
   xdg.configFile."hammerspoon/init.lua".source = ./init.lua;
+  xdg.configFile."hammerspoon/window.lua".source = ./window.lua;
 
   home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     app_dst="/Applications/Hammerspoon.app"
