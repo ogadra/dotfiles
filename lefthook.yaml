@@ -6,11 +6,7 @@ pre-commit:
       run: gitleaks protect --staged -v
     02_platform:
       glob: "*.nix"
-      run: |
-        if grep -nHF 'hostPlatform.isDarwin' {staged_files}; then
-          echo 'platform conditionals must use pkgs.stdenv.hostPlatform.isLinux (negate it for the non-Linux case)' >&2
-          exit 1
-        fi
+      run: ast-grep scan --rule .ast-grep/no-isdarwin.yml {staged_files}
     03_comments:
       glob: "*.{nix,sh,zsh,py,yml,yaml,toml,pl}"
       run: |

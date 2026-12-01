@@ -156,6 +156,7 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              ast-grep
               gitleaks
               lefthook
               mypy
