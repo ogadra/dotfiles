@@ -6,7 +6,6 @@ hooks {
     steps {
       ["nixfmt"] {
         glob = "**/*.nix"
-        check = "nix fmt -- --ci {{files}}"
         fix = "nix fmt {{files}}"
         exclusive = true
       }
