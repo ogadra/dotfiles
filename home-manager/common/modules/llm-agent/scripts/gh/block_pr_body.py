@@ -301,7 +301,7 @@ def graphql_request(call: ApiCall, stdin: str | None) -> tuple[object, dict[str,
 
 
 def updates_text(mutation: FieldNode, variables: dict[str, object]) -> bool:
-    argument = next((a for a in mutation.arguments if a.name.value == "input"), None)
+    argument = next((a for a in mutation.arguments or () if a.name.value == "input"), None)
     if argument is None:
         return False
     value = argument.value

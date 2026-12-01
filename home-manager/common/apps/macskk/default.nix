@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   version = "2.15.0";
   dmgUrl = "https://github.com/mtgto/macSKK/releases/download/${version}/macSKK-${version}.dmg";
@@ -39,7 +44,8 @@ in
 lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
   home.activation.installMacSKK = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     _dest="${installDir}/${appName}"
-    if [ ! -d "$_dest" ]; then
+    _stamp="${config.xdg.stateHome}/dotfiles/apps/macskk.version"
+    if [ ! -d "$_dest" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
       /bin/mkdir -p "${installDir}"
       _dmg=$(/usr/bin/mktemp /tmp/macskk-XXXXXX.dmg)
       /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
@@ -61,10 +67,14 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         /bin/rm -rf "$_extract" "$_dmg"
         exit 1
       fi
+      /usr/bin/pkill -x macSKK 2>/dev/null || true
+      /bin/rm -rf "$_dest"
       /bin/cp -R "$_app" "${installDir}/"
       /usr/bin/hdiutil detach "$_mnt" -quiet
       /bin/rm -rf "$_extract"
       /bin/rm -f "$_dmg"
+      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
+      printf '%s\n' "${version}" > "$_stamp"
     fi
   '';
 

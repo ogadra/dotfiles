@@ -21,10 +21,12 @@ let
     ./settings/keyboard.nix
     ./settings/launchservices.nix
     ./settings/login.nix
+    ./settings/menushortcuts.nix
     ./settings/pki.nix
     ./settings/pointing
     ./settings/screensaver.nix
     ./settings/screenshot.nix
+    ./settings/sleep.nix
     ./settings/softwareupdate.nix
     ./settings/spaces.nix
     ./settings/symbolichotkeys.nix

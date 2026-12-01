@@ -9,24 +9,53 @@ on:
 permissions:
   contents: read
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.diff.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        with:
+          determinate: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HOSTS: |
+            [
+              {"host": "bisharp", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
+              {"host": "xurkitree", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
+              {"host": "xurkitree-isucon", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
+              {"host": "stakataka", "os": "macos-latest", "cfg": "darwinConfigurations"}
+            ]
+        run: |
+          set -o pipefail
+          git fetch --depth=1 origin "$BASE_SHA"
+          mkdir "$RUNNER_TEMP/base"
+          git archive "$BASE_SHA" | tar -x -C "$RUNNER_TEMP/base"
+          drv() { nix eval --raw "$1#$2.\"$3\".config.system.build.toplevel.drvPath"; }
+          if ! git diff --quiet "$BASE_SHA" HEAD -- .github/workflows/build.yml; then
+            matrix=$(jq -c . <<< "$HOSTS")
+          else
+            matrix=$(jq -c '.[]' <<< "$HOSTS" | while read -r entry; do
+              cfg=$(jq -r .cfg <<< "$entry")
+              host=$(jq -r .host <<< "$entry")
+              head=$(drv . "$cfg" "$host")
+              base=$(drv "path:$RUNNER_TEMP/base" "$cfg" "$host" || true)
+              if [ "$head" != "$base" ]; then
+                printf '%s\n' "$entry"
+              fi
+            done | jq -sc .)
+          fi
+          printf 'matrix=%s\n' "$matrix" | tee -a "$GITHUB_OUTPUT"
   build:
+    needs: changes
+    if: needs.changes.outputs.matrix != '[]'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - host: bisharp
-            os: ubuntu-latest
-            cfg: nixosConfigurations
-          - host: xurkitree
-            os: ubuntu-latest
-            cfg: nixosConfigurations
-          - host: xurkitree-isucon
-            os: ubuntu-latest
-            cfg: nixosConfigurations
-          - host: stakataka
-            os: macos-latest
-            cfg: darwinConfigurations
+        include: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23

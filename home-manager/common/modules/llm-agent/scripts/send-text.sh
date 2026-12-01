@@ -4,7 +4,25 @@ set -u
 
 CMD=$(cat)
 
-# Control characters would let the text press Enter itself, so only text the user still has to submit passes
-re="^herdr pane send-text ([^'[:space:]]+) '([^'[:cntrl:]]*)'\$"
+re="^herdr pane send-text ([^'[:space:]]+) (.+)\$"
 [[ "$CMD" =~ $re ]] || exit 1
-printf '%s\n%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+PANE=${BASH_REMATCH[1]}
+REST=${BASH_REMATCH[2]}
+
+# Control characters would let the text press Enter itself, so only text the user still has to submit passes
+TEXT=""
+while [ -n "$REST" ]; do
+  if [[ "$REST" =~ ^\'([^\'[:cntrl:]]*)\'(.*)$ ]]; then
+    TEXT+=${BASH_REMATCH[1]}
+    REST=${BASH_REMATCH[2]}
+  elif [[ "$REST" == "\\'"* ]]; then
+    TEXT+="'"
+    REST=${REST#"\\'"}
+  elif [[ "$REST" == "\"'\""* ]]; then
+    TEXT+="'"
+    REST=${REST#"\"'\""}
+  else
+    exit 1
+  fi
+done
+printf '%s\n%s\n' "$PANE" "$TEXT"

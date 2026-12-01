@@ -20,6 +20,15 @@ deny() {
   exit 2
 }
 
+is_lane_history_move() {
+  local id='[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
+  local projects="~/\\.claude/projects/[A-Za-z0-9-]+/"
+  local lanes="~/\\.claude/orchestrator-lanes/"
+  local archive="^mv ${projects}${id}\\.jsonl ${lanes}\$"
+  local restore="^mv ${lanes}${id}\\.jsonl ${projects}\$"
+  [[ "$1" =~ $archive || "$1" =~ $restore ]]
+}
+
 case "$EVENT" in
   # A typed /orchestrator loads the skill without a Skill tool call, so the prompt is the only trace of it
   UserPromptSubmit)
@@ -65,8 +74,9 @@ case "$TOOL" in
       esac
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "*) ;;
-        *) deny "only herdr and jq run here." ;;
+        "herdr "* | "jq "* | "uuidgen" | "mkdir -p ~/.claude/orchestrator-lanes") ;;
+        "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
+        *) deny "only herdr, jq, uuidgen and lane transcript moves run here." ;;
       esac
     done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
     ;;

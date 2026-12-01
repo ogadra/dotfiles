@@ -1,8 +1,13 @@
-{ lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  version = "16.0.0";
+  version = "16.3.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "b960f731890a74231c229e5453c4ee7109efb328c4fb63aed8974e347fd1f9c0";
+  dmgSha256 = "19cce7bed3d48a722242ca683bd1bae406b6a87fed520728d1c91dee175b75e4";
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"
@@ -12,6 +17,13 @@ let
     type = "frontmost_application_unless";
     bundle_identifiers = emacsLikeExcludedApps;
   };
+
+  sleepNow = pkgs.writeShellScript "karabiner-sleep-now" ''
+    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 0
+    /usr/bin/pmset sleepnow
+    /bin/sleep 5
+    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
+  '';
 
   mkEmacsLike = from: to: {
     type = "basic";
@@ -114,6 +126,22 @@ let
         ];
 
         complex_modifications.rules = [
+          {
+            description = "Sleep with Control+F11";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f11";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${sleepNow}"; } ];
+              }
+            ];
+          }
           {
             description = "New Rule for HHKB";
             manipulators = [
@@ -279,7 +307,8 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Karabiner-Elements.app" ]; then
+    _stamp="${config.xdg.stateHome}/dotfiles/apps/karabiner-elements.version"
+    if [ ! -d "/Applications/Karabiner-Elements.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
       _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
       /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
       echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
@@ -288,6 +317,8 @@ in
       /usr/bin/sudo /usr/sbin/installer -pkg "$_mnt/Karabiner-Elements.pkg" -target /
       /usr/bin/hdiutil detach "$_mnt" -quiet
       rm -f "$_dmg"
+      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
+      printf '%s\n' "${version}" > "$_stamp"
     fi
   '';
 }

@@ -28,11 +28,11 @@ jobs:
               commitMessageExtra: "(\($date))"
             }
           }' > renovate-dated-config.json
-      - uses: renovatebot/github-action@acdd6bda8b035c99ce59d5675816af2aa65a1774 # v46.3.14
+      - uses: renovatebot/github-action@1376d90bcd3a4d4e7393ae762eea56ac684aee38 # v48.0.0
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-version: 44.257.9
+          renovate-version: 45.3.2
           configurationFile: renovate-dated-config.json
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_ALLOWED_COMMANDS: '["^node home-manager/common/cli/devin/update-manifest\\.ts$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^node home-manager/common/cli/devin/update-manifest\\.ts$", "^node home-manager/common/apps/update-sha256\\.ts home-manager/common/apps/[a-z-]+/default\\.nix$"]'
