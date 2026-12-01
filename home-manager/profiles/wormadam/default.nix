@@ -10,7 +10,6 @@ let
     ../../common/apps/espanso
     ../../common/apps/hammerspoon
     ../../common/apps/karabiner
-    ../../common/apps/maccy
     ../../common/apps/macskk
     ../../common/apps/mos
     ../../common/apps/raycast
