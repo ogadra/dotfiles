@@ -60,21 +60,17 @@
     },
     {
       "customType": "regex",
-      "description": "Track the Raycast 2 version, whose four-part versions need loose versioning",
-      "managerFilePatterns": ["home-manager/common/apps/raycast/default.nix"],
-      "matchStrings": ["version = \"(?<currentValue>[^\"]+)\";"],
-      "datasourceTemplate": "custom.raycast",
-      "depNameTemplate": "raycast",
-      "versioningTemplate": "loose"
+      "description": "Track the Asyar version in its manifest",
+      "managerFilePatterns": ["home-manager/common/apps/asyar/manifest.json"],
+      "matchStrings": ["\"version\": \"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "Xoshbin/asyar",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "customDatasources": {
     "devin-cli": {
       "defaultRegistryUrlTemplate": "https://static.devin.ai/cli/current/manifest.json",
-      "transformTemplates": ["{\"releases\": [{\"version\": version}]}"]
-    },
-    "raycast": {
-      "defaultRegistryUrlTemplate": "https://x.raycast-releases.com/releases/latest",
       "transformTemplates": ["{\"releases\": [{\"version\": version}]}"]
     }
   },
@@ -92,6 +88,14 @@
       "postUpgradeTasks": {
         "commands": ["node home-manager/common/cli/devin/update-manifest.ts"],
         "fileFilters": ["home-manager/common/cli/devin/manifest.json"],
+        "executionMode": "update"
+      }
+    },
+    {
+      "matchFileNames": ["home-manager/common/apps/asyar/manifest.json"],
+      "postUpgradeTasks": {
+        "commands": ["node home-manager/common/apps/asyar/update-manifest.ts"],
+        "fileFilters": ["home-manager/common/apps/asyar/manifest.json"],
         "executionMode": "update"
       }
     },

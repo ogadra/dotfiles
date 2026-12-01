@@ -4,6 +4,7 @@ let
   appConfigs = [
     ../../common/apps/1password
     ../../common/apps/alt-tab
+    ../../common/apps/asyar
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor/emacs
@@ -12,7 +13,6 @@ let
     ../../common/apps/karabiner
     ../../common/apps/macskk
     ../../common/apps/mos
-    ../../common/apps/raycast
     ../../common/apps/shottr
     ../../common/apps/terminal
   ];
