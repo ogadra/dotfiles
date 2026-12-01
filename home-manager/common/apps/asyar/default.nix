@@ -37,4 +37,20 @@ in
       fi
     ''
   );
+
+  home.activation.asyarShortcut = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
+    lib.hm.dag.entryAfter [ "copyAsyar" ] ''
+      settings="$HOME/Library/Application Support/org.asyar/settings.dat"
+      if [ -f "$settings" ] && [ "$(${lib.getExe pkgs.jq} -r '.settings.shortcut | "\(.modifier)+\(.key)"' "$settings")" != "Super+Space" ]; then
+        running=0
+        /usr/bin/pgrep -x asyar >/dev/null && running=1
+        /usr/bin/pkill -x asyar 2>/dev/null || true
+        while /usr/bin/pgrep -x asyar >/dev/null; do sleep 0.2; done
+        tmp=$(mktemp)
+        ${lib.getExe pkgs.jq} '.settings.shortcut = { modifier: "Super", key: "Space" }' "$settings" > "$tmp"
+        mv "$tmp" "$settings"
+        [ "$running" = 1 ] && /usr/bin/open -a /Applications/asyar.app
+      fi
+    ''
+  );
 }
