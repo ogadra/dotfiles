@@ -10,8 +10,6 @@ let
     "pre-push"
     "prepare-commit-msg"
   ];
-
-  lefthookRun = ./lefthook-run.sh;
 in
 {
   home.packages = [
@@ -29,84 +27,15 @@ in
     ) events
   );
 
-  xdg.configFile."hk/config.pkl".text = ''
-    amends "${configPkl}"
+  xdg.configFile."hk/config.pkl".source = pkgs.replaceVars ./config.pkl {
+    inherit bash configPkl;
+    checkSignatures = ./check-signatures.sh;
+    commitMsg = ../../modules/llm-agent/hooks/commit-msg;
+    gitleaks = "${pkgs.gitleaks}/bin/gitleaks";
+  };
 
-    hooks {
-      ["commit-msg"] {
-        steps {
-          ["llm-agent-commit-msg"] {
-            profiles = List("llm-agent")
-            exclusive = true
-            check = #"${bash} ${../../modules/llm-agent/hooks/commit-msg} "$COMMIT_MSG_FILE""#
-            env {
-              ["COMMIT_MSG_FILE"] = "{{commit_msg_file}}"
-            }
-          }
-        }
-      }
-      ["pre-commit"] {
-        steps {
-          ["gitleaks"] {
-            check = "${pkgs.gitleaks}/bin/gitleaks protect --staged --redact --no-banner"
-          }
-        }
-      }
-      ["pre-push"] {
-        steps {
-          ["signature"] {
-            check = "${bash} ${./check-signatures.sh}"
-            env {
-              ["HOOK_STDIN"] = "{{hook_stdin}}"
-            }
-          }
-        }
-      }
-    }
-  '';
-
-  xdg.configFile."hk.pkl".text = ''
-    amends "${configPkl}"
-
-    hooks {
-      ["commit-msg"] {
-        steps {
-          ["lefthook"] {
-            check = #"${bash} ${lefthookRun} commit-msg "$COMMIT_MSG_FILE""#
-            env {
-              ["COMMIT_MSG_FILE"] = "{{commit_msg_file}}"
-            }
-          }
-        }
-      }
-      ["pre-commit"] {
-        steps {
-          ["lefthook"] {
-            check = "${bash} ${lefthookRun} pre-commit"
-          }
-        }
-      }
-      ["pre-push"] {
-        steps {
-          ["lefthook"] {
-            check = #"printf '%s' "$HOOK_STDIN" | ${bash} ${lefthookRun} pre-push $HOOK_ARGS"#
-            env {
-              ["HOOK_ARGS"] = "{{hook_args}}"
-              ["HOOK_STDIN"] = "{{hook_stdin}}"
-            }
-          }
-        }
-      }
-      ["prepare-commit-msg"] {
-        steps {
-          ["lefthook"] {
-            check = "${bash} ${lefthookRun} prepare-commit-msg $HOOK_ARGS"
-            env {
-              ["HOOK_ARGS"] = "{{hook_args}}"
-            }
-          }
-        }
-      }
-    }
-  '';
+  xdg.configFile."hk.pkl".source = pkgs.replaceVars ./fallback.pkl {
+    inherit bash configPkl;
+    lefthookRun = ./lefthook-run.sh;
+  };
 }
