@@ -18,21 +18,8 @@ in
   ];
 
   # Autostart cliphist to watch clipboard
-  xdg.configFile."autostart/cliphist.desktop".text = ''
-    [Desktop Entry]
-    Name=Cliphist
-    Exec=wl-paste --watch cliphist store
-    Type=Application
-  '';
+  xdg.configFile."autostart/cliphist.desktop".source = ./cliphist.desktop;
 
   # Desktop entry for cliphist menu (used by KDE global shortcut)
-  xdg.dataFile."applications/cliphist-menu.desktop".text = ''
-    [Desktop Entry]
-    Name=Cliphist Menu
-    Comment=Show clipboard history
-    Exec=cliphist-paste
-    Type=Application
-    Icon=edit-paste
-    NoDisplay=true
-  '';
+  xdg.dataFile."applications/cliphist-menu.desktop".source = ./cliphist-menu.desktop;
 }

@@ -11,13 +11,7 @@ in
   home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ asyar ];
 
   xdg.dataFile."applications/asyar-summon.desktop" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-    text = ''
-      [Desktop Entry]
-      Name=Asyar Summon
-      Exec=asyar-summon
-      Type=Application
-      NoDisplay=true
-    '';
+    source = ./asyar-summon.desktop;
   };
 
   home.activation.copyAsyar = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (

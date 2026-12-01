@@ -9,12 +9,7 @@ let
       "";
 in
 {
-  xdg.configFile."wezterm/render.lua".text = ''
-        local module = {}
-
-        function module.apply_to_config(config, wezterm)
-    ${platformConfig}    end
-
-        return module
-  '';
+  xdg.configFile."wezterm/render.lua".source = pkgs.replaceVars ./render.lua {
+    inherit platformConfig;
+  };
 }
