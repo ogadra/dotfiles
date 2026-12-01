@@ -15,7 +15,6 @@ in
     MJConfigFile = "${config.xdg.configHome}/hammerspoon/init.lua";
   };
 
-  # Same keys and actions as the Raycast Window Management hotkeys this replaces
   xdg.configFile."hammerspoon/init.lua".text = ''
     hs.autoLaunch(true)
     hs.window.animationDuration = 0
