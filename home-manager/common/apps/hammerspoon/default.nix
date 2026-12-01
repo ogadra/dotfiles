@@ -1,8 +1,14 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   version = "1.1.1";
   zipUrl = "https://github.com/Hammerspoon/hammerspoon/releases/download/${version}/Hammerspoon-${version}.zip";
   zipSha256 = "11bb1c90faf5427f37c7bd4fe7eab9774ae43e1d5cb020c5b3088dac32849efa";
+  hammerspoon = pkgs.callPackage ./package.nix { inherit version zipUrl zipSha256; };
 in
 {
   targets.darwin.defaults."org.hammerspoon.Hammerspoon" = {
@@ -41,24 +47,19 @@ in
     end))
   '';
 
-  home.activation.installHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    _stamp="${config.xdg.stateHome}/dotfiles/apps/hammerspoon.version"
-    if [ ! -d "/Applications/Hammerspoon.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
-      _zip=$(mktemp /tmp/hammerspoon-XXXXXX.zip)
-      /usr/bin/curl -L -o "$_zip" "${zipUrl}"
-      echo "${zipSha256}  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
-      _dir=$(/usr/bin/mktemp -d /tmp/hammerspoon-dir-XXXXXX)
-      /usr/bin/unzip -q "$_zip" -d "$_dir"
-      _running=0
-      /usr/bin/pgrep -x Hammerspoon >/dev/null && _running=1
+  home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    app_dst="/Applications/Hammerspoon.app"
+    stamp="${config.xdg.stateHome}/dotfiles/apps/hammerspoon.version"
+    if [ ! -d "$app_dst" ] || [ "$(/bin/cat "$stamp" 2>/dev/null)" != "${hammerspoon.version}" ]; then
+      running=0
+      /usr/bin/pgrep -x Hammerspoon >/dev/null && running=1
       /usr/bin/pkill -x Hammerspoon 2>/dev/null || true
-      /bin/rm -rf "/Applications/Hammerspoon.app"
-      /bin/cp -R "$_dir/Hammerspoon.app" /Applications/
-      /usr/bin/xattr -dr com.apple.quarantine /Applications/Hammerspoon.app
-      rm -rf "$_zip" "$_dir"
-      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/Hammerspoon.app
-      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
-      printf '%s\n' "${version}" > "$_stamp"
+      rm -rf "$app_dst"
+      cp -R "${hammerspoon}/Applications/Hammerspoon.app" "$app_dst"
+      chmod -R u+w "$app_dst"
+      [ "$running" = 1 ] && /usr/bin/open -a "$app_dst"
+      mkdir -p "$(dirname "$stamp")"
+      printf '%s\n' "${hammerspoon.version}" > "$stamp"
     fi
   '';
 }
