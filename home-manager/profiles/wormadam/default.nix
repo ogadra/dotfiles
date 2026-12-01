@@ -7,6 +7,7 @@ let
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor/emacs
+    ../../common/apps/espanso
     ../../common/apps/karabiner
     ../../common/apps/macskk
     ../../common/apps/mos
