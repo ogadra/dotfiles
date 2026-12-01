@@ -75,4 +75,4 @@ let
       inherit meta;
     };
 in
-if stdenvNoCC.hostPlatform.isDarwin then darwin else linux
+if stdenvNoCC.hostPlatform.isLinux then linux else darwin
