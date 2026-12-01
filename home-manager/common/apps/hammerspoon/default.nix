@@ -9,7 +9,7 @@ in
     MJConfigFile = "${config.xdg.configHome}/hammerspoon/init.lua";
   };
 
-  # Same keys and actions as the Raycast Window Management hotkeys on stakataka
+  # Same keys and actions as the Raycast Window Management hotkeys this replaces
   xdg.configFile."hammerspoon/init.lua".text = ''
     hs.autoLaunch(true)
     hs.window.animationDuration = 0
@@ -42,15 +42,23 @@ in
   '';
 
   home.activation.installHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Hammerspoon.app" ]; then
+    _stamp="${config.xdg.stateHome}/dotfiles/apps/hammerspoon.version"
+    if [ ! -d "/Applications/Hammerspoon.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
       _zip=$(mktemp /tmp/hammerspoon-XXXXXX.zip)
       /usr/bin/curl -L -o "$_zip" "${zipUrl}"
       echo "${zipSha256}  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
       _dir=$(/usr/bin/mktemp -d /tmp/hammerspoon-dir-XXXXXX)
       /usr/bin/unzip -q "$_zip" -d "$_dir"
+      _running=0
+      /usr/bin/pgrep -x Hammerspoon >/dev/null && _running=1
+      /usr/bin/pkill -x Hammerspoon 2>/dev/null || true
+      /bin/rm -rf "/Applications/Hammerspoon.app"
       /bin/cp -R "$_dir/Hammerspoon.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/Hammerspoon.app
       rm -rf "$_zip" "$_dir"
+      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/Hammerspoon.app
+      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
+      printf '%s\n' "${version}" > "$_stamp"
     fi
   '';
 }
