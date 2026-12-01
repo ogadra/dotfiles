@@ -37,6 +37,7 @@ in
         steps {
           ["llm-agent-commit-msg"] {
             profiles = List("llm-agent")
+            exclusive = true
             check = #"${bash} ${../../modules/llm-agent/hooks/commit-msg} "$COMMIT_MSG_FILE""#
             env {
               ["COMMIT_MSG_FILE"] = "{{commit_msg_file}}"
