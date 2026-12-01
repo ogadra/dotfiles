@@ -57,6 +57,15 @@
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "dbeaver/dbeaver",
       "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Asyar version in its manifest",
+      "managerFilePatterns": ["home-manager/common/apps/asyar/manifest.json"],
+      "matchStrings": ["\"version\": \"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "Xoshbin/asyar",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ],
   "customDatasources": {
@@ -79,6 +88,14 @@
       "postUpgradeTasks": {
         "commands": ["node home-manager/common/cli/devin/update-manifest.ts"],
         "fileFilters": ["home-manager/common/cli/devin/manifest.json"],
+        "executionMode": "update"
+      }
+    },
+    {
+      "matchFileNames": ["home-manager/common/apps/asyar/manifest.json"],
+      "postUpgradeTasks": {
+        "commands": ["node home-manager/common/apps/asyar/update-manifest.ts"],
+        "fileFilters": ["home-manager/common/apps/asyar/manifest.json"],
         "executionMode": "update"
       }
     },

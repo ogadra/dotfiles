@@ -35,4 +35,4 @@ jobs:
           configurationFile: renovate-dated-config.json
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
-          RENOVATE_ALLOWED_COMMANDS: '["^node home-manager/common/cli/devin/update-manifest\\.ts$", "^node home-manager/common/apps/update-sha256\\.ts home-manager/common/apps/[a-z-]+/default\\.nix$"]'
+          RENOVATE_ALLOWED_COMMANDS: '["^node home-manager/common/cli/devin/update-manifest\\.ts$", "^node home-manager/common/apps/asyar/update-manifest\\.ts$", "^node home-manager/common/apps/update-sha256\\.ts home-manager/common/apps/[a-z-]+/default\\.nix$"]'

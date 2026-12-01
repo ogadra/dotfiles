@@ -4,6 +4,7 @@ let
   appConfigs = [
     ../../common/apps/1password
     ../../common/apps/alt-tab
+    ../../common/apps/asyar
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor/emacs
