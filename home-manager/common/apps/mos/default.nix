@@ -36,7 +36,7 @@ in
       /bin/cp -R "$_dir/Mos.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/Mos.app
       rm -rf "$_zip" "$_dir"
-      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/Mos.app
+      [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/Mos.app
       /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
       printf '%s\n' "${version}" > "$_stamp"
     fi

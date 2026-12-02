@@ -25,7 +25,7 @@ in
         rm -rf "$app_dst"
         cp -R "${asyar}/Applications/asyar.app" "$app_dst"
         chmod -R u+w "$app_dst"
-        [ "$running" = 1 ] && /usr/bin/open -a "$app_dst"
+        [ "$running" = 1 ] && /usr/bin/env -i /usr/bin/open -a "$app_dst"
         mkdir -p "$(dirname "$stamp")"
         printf '%s\n' "${asyar.version}" > "$stamp"
       fi
@@ -43,7 +43,7 @@ in
         tmp=$(mktemp)
         ${lib.getExe pkgs.jq} '.settings.shortcut = { modifier: "Super", key: "Space" }' "$settings" > "$tmp"
         mv "$tmp" "$settings"
-        [ "$running" = 1 ] && /usr/bin/open -a /Applications/asyar.app
+        [ "$running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/asyar.app
       fi
     ''
   );
