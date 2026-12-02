@@ -13,5 +13,11 @@ INPUT=$(cat)
 TAIL=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // ""' | tail -n 8)
 printf '%s' "$TAIL" | grep -qE '決めて(いただ|くだ)|判断を?(ください|いただ|お願い)|指示を(ください|いただ|お願い)|指示して(ください|いただ)|(よければ|良ければ|よろしければ)|(ます|ましょう)か(？|\?)|(よろしい|いかが|よい|いい)で(す|しょう)か|[Ss]hould I |[Dd]o you want me to|[Ww]ould you like me to|[Ll]et me know (if|whether|which|how)' || exit 0
 
+SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
+if [ -n "$SESSION_ID" ] && [ -f "${XDG_RUNTIME_DIR:-/tmp}/claude-orchestrator/${SESSION_ID//[^[:alnum:]-]/_}" ]; then
+  printf "Blocked: the reply ends by offering or asking about a next step. This session runs the orchestrator skill, so delete that sentence and end the turn on the report alone. Do not ask with AskUserQuestion whether to do the next step either; the user gives it on their own.\n" >&2
+  exit 2
+fi
+
 printf "Blocked: the reply ends by asking the user in prose. Ask with AskUserQuestion instead, with \"<step>\" and \"Do not <step>\" as the two options when asking whether to do the next step, or end the turn as is if nothing needs the user's decision.\n" >&2
 exit 2
