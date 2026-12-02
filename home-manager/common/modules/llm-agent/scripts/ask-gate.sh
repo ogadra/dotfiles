@@ -15,7 +15,7 @@ printf '%s' "$TAIL" | grep -qE '決めて(いただ|くだ)|判断を?(くださ
 
 SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
 if [ -n "$SESSION_ID" ] && [ -f "$("$(dirname "$0")/orchestrator-flag.sh" "$SESSION_ID")" ]; then
-  printf "Blocked: the reply ends by offering or asking about a next step. This session runs the orchestrator skill, so delete that sentence and end the turn on the report alone. Do not ask with AskUserQuestion whether to do the next step either; the user gives it on their own.\n" >&2
+  printf "Blocked: the reply ends by asking the user in prose, and this session runs the orchestrator skill. If the sentence offers or asks about a next step, delete it and end the turn on the report alone, without asking about it with AskUserQuestion either; the user gives the next step on their own. If it asks something the user must decide, ask it with AskUserQuestion instead.\n" >&2
   exit 2
 fi
 
