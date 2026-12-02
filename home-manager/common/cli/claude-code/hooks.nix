@@ -118,6 +118,7 @@ in
     ".claude/scripts/ask-gate.sh" = mkScript (shared + "/scripts/ask-gate.sh");
     ".claude/scripts/unverified-gate.sh" = mkScript (shared + "/scripts/unverified-gate.sh");
     ".claude/scripts/orchestrator-gate.sh" = mkScript (shared + "/scripts/orchestrator-gate.sh");
+    ".claude/scripts/orchestrator-lane.sh" = mkScript (shared + "/scripts/orchestrator-lane.sh");
     ".claude/scripts/orchestrator-flag.sh" = mkScript (shared + "/scripts/orchestrator-flag.sh");
     ".claude/scripts/subagent-gate.sh" = mkScript (shared + "/scripts/subagent-gate.sh");
     ".claude/scripts/statusline.sh" = mkScript ./scripts/statusline.sh;
