@@ -11,8 +11,8 @@ EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // ""')
 SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
 [ -n "$SESSION_ID" ] || exit 0
 
-flag_dir="${XDG_RUNTIME_DIR:-/tmp}/claude-orchestrator"
-flag="$flag_dir/${SESSION_ID//[^[:alnum:]-]/_}"
+flag=$("$SCRIPT_DIR/orchestrator-flag.sh" "$SESSION_ID")
+flag_dir=$(dirname "$flag")
 
 deny() {
   # shellcheck disable=SC2016
