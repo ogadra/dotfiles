@@ -1,30 +1,47 @@
 ---
-name: pr-review
-description: Review a GitHub pull request from multiple perspectives in parallel, output only findings, then let the user pick which to fix in the same session. Use when the user asks to review a PR by number, mentions "PRレビュー" / "PR review" with a number, or invokes `/pr-review <number>`. Fans out subagents for absolute-rules, stop-slop, security, architecture, code-quality, testing, and ai-antipattern.
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Read, Edit, Write, Glob, Grep, Agent
+name: review
+description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`. Fans out subagents for absolute-rules, stop-slop, security, architecture, code-quality, testing, and ai-antipattern.
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Read, Edit, Write, Glob, Grep, Agent
 ---
 
-# PR Review
+# Review
 
-引数として渡されたPR番号のコードレビューを、複数観点のサブエージェントに並列実行させ、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーにチェックボックスで選ばせ、選ばれたものを同じセッションで修正する。
+引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、複数観点のサブエージェントに並列実行させ、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーにチェックボックスで選ばせ、選ばれたものを同じセッションで修正する。
 
 ## 引数
 
-- `$1`: PR番号
-    - 必須
-    - 渡されない場合
-        - ユーザーに確認する
+次のどちらかを受け取る。どちらも渡されない場合はユーザーに確認する。
+
+- pushする前のブランチのレビュー
+    - `$1`: ブランチをチェックアウトしたworktreeの絶対パス
+    - `$2`: 分岐元ブランチ
+- PRのレビュー
+    - `$1`: PR番号
 
 ## 手順
 
-### 1. PR情報の収集
+### 1. 差分の収集
 
-以下を並列で取得する。
+PR番号を渡された場合、以下を並列で取得する。
 
 ```bash
 gh pr view <PR番号> --json number,title,body,headRefName,baseRefName,author,files,additions,deletions
 gh pr diff <PR番号>
 ```
+
+worktreeと分岐元ブランチを渡された場合、以下を並列で取得する。
+
+```bash
+git -C <worktree> branch --show-current
+git -C <worktree> log --format='%s%n%n%b' <分岐元ブランチ>..HEAD
+git -C <worktree> diff <分岐元ブランチ>...HEAD
+```
+
+- サブエージェントに渡すもの
+    - PRタイトル
+        - ブランチ名
+    - PR本文
+        - コミットメッセージの一覧
 
 diffは大きくても全部をレビュー対象にする。
 
@@ -43,7 +60,7 @@ Agentツールを同一メッセージ内で7個並列に呼び出す。各サ�
 
 #### 観点とポリシーファイル対応表
 
-すべて `~/.claude/skills/pr-review/policies/` 配下のファイルをReadで開かせる。
+すべて `~/.claude/skills/review/policies/` 配下のファイルをReadで開かせる。
 
 | 観点 | ポリシーファイル |
 |------|-----------------|
@@ -164,12 +181,14 @@ REJECTが1件でもあれば末尾に `判定: REJECT` を追記する。すべ�
 
 ユーザーが1件も選ばなければ「対応対象なし」と1行だけ返して終了する。
 
-### 6. PRブランチの準備
+### 6. ブランチの準備
 
-1. `git worktree list` で、対象PRのブランチをチェックアウトしてあるローカルworktreeを探す。
-  - worktreeがある場合
+1. 作業ディレクトリを決める。
+  - worktreeを引数で渡された場合
     - そのworktreeの絶対パスを作業ディレクトリとする。
-  - worktreeがない場合
+  - `git worktree list` で、対象PRのブランチをチェックアウトしてあるローカルworktreeが見つかった場合
+    - そのworktreeの絶対パスを作業ディレクトリとする。
+  - 見つからなかった場合
     - remoteブランチと同名のworktreeを作る。
 2. 以降のファイル操作はworktree配下の絶対パスで行う。
 

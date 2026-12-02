@@ -16,6 +16,7 @@ target-version = "py314"
 src = [
     ".github/scripts",
     "home-manager/common/modules/llm-agent/scripts/gh",
+    "home-manager/common/modules/llm-agent/scripts/tests",
     "home-manager/common/cli/claude-code/scripts",
 ]
 
@@ -27,6 +28,7 @@ python_version = "3.14"
 files = [
     ".github/scripts",
     "home-manager/common/modules/llm-agent/scripts/gh",
+    "home-manager/common/modules/llm-agent/scripts/tests",
     "home-manager/common/cli/claude-code/scripts",
 ]
 strict = true
