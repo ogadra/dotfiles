@@ -161,6 +161,7 @@ in
         ./patches/copy-mode-emacs.patch
         ./patches/shell-tab-activity.patch
         ./patches/single-client-sound.patch
+        ./patches/prompt-input.patch
       ];
     });
     settings = {
