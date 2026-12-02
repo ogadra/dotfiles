@@ -1,0 +1,575 @@
+Modified by ogadra: color a sidebar tab and space mauve while a prompt in it holds typed text that waits for Enter and it is otherwise idle or finished, read from the screen: Claude Code's input box between its two lowest rules, skipping its mode marker, faint placeholder, and inverse cursor, and for shells the cells OSC 133 marked as input left of the cursor, which skips fish's autosuggestion. Applied to herdr v0.9.5 (Apache-2.0).
+
+diff --git a/crates/ghostty-vt/src/lib.rs b/crates/ghostty-vt/src/lib.rs
+index 4bf3675..7f9fa5d 100644
+--- a/crates/ghostty-vt/src/lib.rs
++++ b/crates/ghostty-vt/src/lib.rs
+@@ -481,6 +481,14 @@ pub struct ScreenTextRow {
+     pub wrap_continuation: bool,
+ }
+ 
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct PromptCell {
++    pub graphemes: Vec<u32>,
++    pub faint: bool,
++    pub inverse: bool,
++    pub input: bool,
++}
++
+ impl CellWide {
+     fn from_raw(value: ffi::GhosttyCellWide) -> Self {
+         match value {
+@@ -1361,6 +1369,39 @@ impl Terminal {
+         Ok((graphemes, style.into()))
+     }
+ 
++    pub fn active_prompt_cell(&self, x: u16, y: u32) -> Result<PromptCell, Error> {
++        let grid_ref = self.grid_ref(ghostty_active_point(x, y))?;
++        let graphemes = grid_ref_graphemes(&grid_ref)?;
++        let mut style = ffi::GhosttyStyle {
++            size: mem::size_of::<ffi::GhosttyStyle>(),
++            ..Default::default()
++        };
++        let mut raw = ffi::GhosttyCell::default();
++        let mut semantic = ffi::GhosttyCellSemanticContent_GHOSTTY_CELL_SEMANTIC_OUTPUT;
++        unsafe {
++            ffi::ghostty_grid_ref_style(&grid_ref, &mut style).into_result()?;
++            ffi::ghostty_grid_ref_cell(&grid_ref, &mut raw).into_result()?;
++            ffi::ghostty_cell_get(
++                raw,
++                ffi::GhosttyCellData_GHOSTTY_CELL_DATA_SEMANTIC_CONTENT,
++                (&mut semantic as *mut ffi::GhosttyCellSemanticContent).cast(),
++            )
++            .into_result()?;
++        }
++        let style = CellStyle::from(style);
++        Ok(PromptCell {
++            graphemes,
++            faint: style.faint,
++            inverse: style.inverse,
++            input: semantic == ffi::GhosttyCellSemanticContent_GHOSTTY_CELL_SEMANTIC_INPUT,
++        })
++    }
++
++    pub fn active_row_wrap_continuation(&self, y: u32) -> Result<bool, Error> {
++        let grid_ref = self.grid_ref(ghostty_active_point(0, y))?;
++        Ok(grid_ref_wrap_state(&grid_ref)?.1)
++    }
++
+     pub fn viewport_hyperlink_uri(&self, x: u16, y: u32) -> Result<Option<String>, Error> {
+         let grid_ref = self.grid_ref(ghostty_viewport_point(x, y))?;
+         grid_ref_hyperlink_uri(&grid_ref)
+@@ -1757,6 +1798,14 @@ impl Terminal {
+         self.get_u16(ffi::GhosttyTerminalData_GHOSTTY_TERMINAL_DATA_CURSOR_Y)
+     }
+ 
++    pub fn cursor_x(&self) -> Result<u16, Error> {
++        self.get_u16(ffi::GhosttyTerminalData_GHOSTTY_TERMINAL_DATA_CURSOR_X)
++    }
++
++    pub fn cursor_at_prompt(&self) -> Result<bool, Error> {
++        self.get_bool(ffi::GhosttyTerminalData_GHOSTTY_TERMINAL_DATA_CURSOR_AT_PROMPT)
++    }
++
+     pub fn effective_foreground_color(&self) -> Result<Option<RgbColor>, Error> {
+         self.get_optional_rgb_color(TERMINAL_DATA_COLOR_FOREGROUND)
+     }
+@@ -2323,6 +2372,15 @@ fn ghostty_viewport_point(x: u16, y: u32) -> ffi::GhosttyPoint {
+     }
+ }
+ 
++fn ghostty_active_point(x: u16, y: u32) -> ffi::GhosttyPoint {
++    ffi::GhosttyPoint {
++        tag: ffi::GhosttyPointTag_GHOSTTY_POINT_TAG_ACTIVE,
++        value: ffi::GhosttyPointValue {
++            coordinate: ffi::GhosttyPointCoordinate { x, y },
++        },
++    }
++}
++
+ fn ghostty_screen_point(x: u16, y: u32) -> ffi::GhosttyPoint {
+     ffi::GhosttyPoint {
+         tag: ffi::GhosttyPointTag_GHOSTTY_POINT_TAG_SCREEN,
+diff --git a/src/client/shell/sidebar.rs b/src/client/shell/sidebar.rs
+index aabd956..18c68b8 100644
+--- a/src/client/shell/sidebar.rs
++++ b/src/client/shell/sidebar.rs
+@@ -691,14 +691,18 @@ pub(in crate::client::shell) fn space_status_icon(
+     status: crate::api::schema::AgentStatus,
+     config: &ClientShellConfig,
+ ) -> (&'static str, ratatui::style::Color) {
+-    let activity = snapshot
++    let tabs: Vec<_> = snapshot
+         .tabs
+         .iter()
+         .filter(|tab| tab.workspace_id == workspace_id)
++        .collect();
++    let activity = tabs
++        .iter()
+         .map(|tab| tab.activity)
+         .max_by_key(|activity| activity.priority())
+         .unwrap_or_default();
+-    super::sidebar_tabs::status_or_activity_icon(status, activity, config)
++    let input_pending = tabs.iter().any(|tab| tab.input_pending);
++    super::sidebar_tabs::status_or_activity_icon(status, activity, input_pending, config)
+ }
+ 
+ pub(in crate::client::shell) fn displayed_workspace_status(
+diff --git a/src/client/shell/sidebar_tabs.rs b/src/client/shell/sidebar_tabs.rs
+index f7942ef..4c50736 100644
+--- a/src/client/shell/sidebar_tabs.rs
++++ b/src/client/shell/sidebar_tabs.rs
+@@ -228,30 +228,34 @@ fn tab_status_icon(
+     tab: &ClientShellTab,
+     config: &ClientShellConfig,
+ ) -> (&'static str, ratatui::style::Color) {
+-    status_or_activity_icon(tab.agent_status, tab.activity, config)
++    status_or_activity_icon(tab.agent_status, tab.activity, tab.input_pending, config)
+ }
+ 
+ /// Round agent icon if the row has an agent, else a square shell icon colored like its agent twin.
+ pub(super) fn status_or_activity_icon(
+     status: crate::api::schema::AgentStatus,
+     activity: crate::protocol::ClientShellTabActivity,
++    input_pending: bool,
+     config: &ClientShellConfig,
+ ) -> (&'static str, ratatui::style::Color) {
+     use crate::api::schema::AgentStatus;
+     use crate::protocol::ClientShellTabActivity;
+ 
+-    if status != AgentStatus::Unknown {
+-        return (
+-            status_icon(status, config.status_indicators),
+-            status_color(status, &config.palette),
+-        );
+-    }
+-    let (icon, status) = match activity {
+-        ClientShellTabActivity::Running => ("■", AgentStatus::Working),
+-        ClientShellTabActivity::Unread => ("■", AgentStatus::Done),
+-        ClientShellTabActivity::Idle => ("□", AgentStatus::Idle),
++    let (icon, status) = if status != AgentStatus::Unknown {
++        (status_icon(status, config.status_indicators), status)
++    } else {
++        match activity {
++            ClientShellTabActivity::Running => ("■", AgentStatus::Working),
++            ClientShellTabActivity::Unread => ("■", AgentStatus::Done),
++            ClientShellTabActivity::Idle => ("□", AgentStatus::Idle),
++        }
++    };
++    let color = if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
++        config.palette.mauve
++    } else {
++        status_color(status, &config.palette)
+     };
+-    (icon, status_color(status, &config.palette))
++    (icon, color)
+ }
+ 
+ fn focused_workspace_tabs(snapshot: &ClientShellSnapshot) -> impl Iterator<Item = &ClientShellTab> {
+diff --git a/src/client/shell/tests/chrome_context.rs b/src/client/shell/tests/chrome_context.rs
+index 7e9f4e7..28df72f 100644
+--- a/src/client/shell/tests/chrome_context.rs
++++ b/src/client/shell/tests/chrome_context.rs
+@@ -16,6 +16,7 @@ fn tab_overflow_controls_scroll_the_client_owned_tab_bar() {
+         path: None,
+         ssh: false,
+         activity: Default::default(),
++        input_pending: false,
+     }));
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+     state.set_snapshot(Box::new(snapshot));
+@@ -79,6 +80,7 @@ fn focused_last_overflow_tab_shows_its_full_label() {
+             path: None,
+             ssh: false,
+             activity: Default::default(),
++            input_pending: false,
+         })
+         .collect();
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+diff --git a/src/client/shell/tests/keybindings_settings.rs b/src/client/shell/tests/keybindings_settings.rs
+index 28931d6..ec52ea9 100644
+--- a/src/client/shell/tests/keybindings_settings.rs
++++ b/src/client/shell/tests/keybindings_settings.rs
+@@ -267,6 +267,7 @@ fn tab_bar_renders_endpoint_status_ellipses_and_clamps_to_useful_scroll() {
+             path: None,
+             ssh: false,
+             activity: Default::default(),
++            input_pending: false,
+         });
+     }
+     let mut config = ClientShellConfig::from_config(&Config::default());
+@@ -323,6 +324,7 @@ fn inactive_auto_named_tab_label_does_not_stack_terminal_faint() {
+         path: None,
+         ssh: false,
+         activity: Default::default(),
++        input_pending: false,
+     });
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+     state.set_snapshot(Box::new(projected));
+diff --git a/src/client/shell/tests/mobile.rs b/src/client/shell/tests/mobile.rs
+index 455da54..00ed55e 100644
+--- a/src/client/shell/tests/mobile.rs
++++ b/src/client/shell/tests/mobile.rs
+@@ -362,6 +362,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
+         path: None,
+         ssh: false,
+         activity: Default::default(),
++        input_pending: false,
+     });
+     projected.workspaces.push(ClientShellWorkspace {
+         workspace_id: "ws_2".into(),
+@@ -391,6 +392,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
+             path: None,
+             ssh: false,
+             activity: Default::default(),
++            input_pending: false,
+         });
+     }
+     state.set_snapshot(Box::new(projected));
+diff --git a/src/client/shell/tests/mod.rs b/src/client/shell/tests/mod.rs
+index bf70b3a..f71556e 100644
+--- a/src/client/shell/tests/mod.rs
++++ b/src/client/shell/tests/mod.rs
+@@ -54,6 +54,7 @@ pub(super) fn snapshot() -> ClientShellSnapshot {
+             path: None,
+             ssh: false,
+             activity: Default::default(),
++            input_pending: false,
+         }],
+         panes: vec![ClientShellPane {
+             pane_id: "pane_1".into(),
+diff --git a/src/client/shell/tests/sidebar_tabs.rs b/src/client/shell/tests/sidebar_tabs.rs
+index 76ded33..ce52362 100644
+--- a/src/client/shell/tests/sidebar_tabs.rs
++++ b/src/client/shell/tests/sidebar_tabs.rs
+@@ -21,6 +21,7 @@ fn sidebar_tabs_state(tab_count: usize, focused: usize) -> ClientShellState {
+             path: None,
+             ssh: false,
+             activity: Default::default(),
++            input_pending: false,
+         });
+     }
+     projected.focused_tab_id = Some(format!("tab_{focused}"));
+@@ -381,3 +382,60 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+     state.set_snapshot(Box::new(projected));
+     assert_eq!(space_icon(&mut state), ("●".to_owned(), palette.teal));
+ }
++
++#[test]
++fn tabs_whose_prompt_holds_typed_text_turn_mauve_unless_busy() {
++    let mut state = sidebar_tabs_state(4, 1);
++    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
++    for (tab, (status, activity)) in projected.tabs.iter_mut().zip([
++        (AgentStatus::Done, crate::protocol::ClientShellTabActivity::Running),
++        (AgentStatus::Working, crate::protocol::ClientShellTabActivity::Running),
++        (AgentStatus::Unknown, crate::protocol::ClientShellTabActivity::Unread),
++        (AgentStatus::Unknown, crate::protocol::ClientShellTabActivity::Running),
++    ]) {
++        tab.agent_status = status;
++        tab.activity = activity;
++        tab.input_pending = true;
++    }
++    state.set_snapshot(Box::new(projected));
++    let frame = state.compose(106, 30).expect("sidebar tabs");
++    let layout = state.layout(106, 30);
++    let buffer = frame.to_ratatui_buffer().expect("sidebar tabs buffer");
++    let icon_color = |name: &str| {
++        let (column, row) = cell_symbol_position(&frame, layout.sidebar, name);
++        buffer.cell((column - 2, row)).expect("tab icon cell").fg
++    };
++    let palette = &state.config.palette;
++
++    assert_eq!(icon_color("name1"), palette.mauve);
++    assert_eq!(icon_color("name2"), palette.yellow);
++    assert_eq!(icon_color("name3"), palette.mauve);
++    assert_eq!(icon_color("name4"), palette.yellow);
++}
++
++#[test]
++fn a_space_with_a_tab_whose_prompt_holds_typed_text_turns_mauve_unless_busy() {
++    let mut state = sidebar_tabs_state(2, 1);
++    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
++    projected.workspaces[0].agent_status = AgentStatus::Unknown;
++    for tab in &mut projected.tabs {
++        tab.agent_status = AgentStatus::Unknown;
++        tab.activity = crate::protocol::ClientShellTabActivity::Idle;
++    }
++    projected.tabs[1].input_pending = true;
++    state.set_snapshot(Box::new(projected.clone()));
++    let space_icon_color = |state: &mut ClientShellState| {
++        let frame = state.compose(106, 30).expect("sidebar tabs");
++        let layout = state.layout(106, 30);
++        let buffer = frame.to_ratatui_buffer().expect("sidebar tabs buffer");
++        let (column, row) = cell_symbol_position(&frame, layout.sidebar, "client-shell");
++        buffer.cell((column - 2, row)).expect("space icon cell").fg
++    };
++    let palette = state.config.palette.clone();
++
++    assert_eq!(space_icon_color(&mut state), palette.mauve);
++
++    projected.workspaces[0].agent_status = AgentStatus::Working;
++    state.set_snapshot(Box::new(projected));
++    assert_eq!(space_icon_color(&mut state), palette.yellow);
++}
+diff --git a/src/pane.rs b/src/pane.rs
+index f80baeb..bd9d2f2 100644
+--- a/src/pane.rs
++++ b/src/pane.rs
+@@ -3522,6 +3522,10 @@ impl PaneRuntime {
+         self.terminal.visible_text()
+     }
+ 
++    pub(crate) fn prompt_has_input(&self, agent_box: bool) -> bool {
++        self.terminal.prompt_has_input(agent_box)
++    }
++
+     pub fn visible_ansi(&self) -> String {
+         self.terminal.visible_ansi()
+     }
+diff --git a/src/pane/terminal.rs b/src/pane/terminal.rs
+index db540d5..c6306fd 100644
+--- a/src/pane/terminal.rs
++++ b/src/pane/terminal.rs
+@@ -483,6 +483,10 @@ impl PaneTerminal {
+         self.ghostty.cursor_state()
+     }
+ 
++    pub(crate) fn prompt_has_input(&self, agent_box: bool) -> bool {
++        self.ghostty.prompt_has_input(agent_box)
++    }
++
+     pub fn synchronized_output_active(&self) -> bool {
+         self.ghostty.synchronized_output_active()
+     }
+@@ -2005,6 +2009,17 @@ impl GhosttyPaneTerminal {
+         effective_cursor_state(&mut core, current)
+     }
+ 
++    pub(crate) fn prompt_has_input(&self, agent_box: bool) -> bool {
++        let Ok(core) = self.core.lock() else {
++            return false;
++        };
++        if agent_box {
++            crate::server::prompt_input::agent_box_has_input(&core.terminal)
++        } else {
++            crate::server::prompt_input::shell_prompt_has_input(&core.terminal)
++        }
++    }
++
+     pub fn synchronized_output_active(&self) -> bool {
+         self.core
+             .lock()
+diff --git a/src/protocol/wire.rs b/src/protocol/wire.rs
+index 85290f5..ef7573e 100644
+--- a/src/protocol/wire.rs
++++ b/src/protocol/wire.rs
+@@ -1064,6 +1064,8 @@ pub struct ClientShellTab {
+     /// Whether a shell in the tab runs a command, or finished one the client has not viewed.
+     #[serde(default)]
+     pub activity: ClientShellTabActivity,
++    #[serde(default)]
++    pub input_pending: bool,
+ }
+ 
+ /// Shell command state of a tab, read from the foreground process group, not agent detection.
+@@ -2879,6 +2881,7 @@ mod tests {
+                 path: None,
+                 ssh: false,
+                 activity: ClientShellTabActivity::Idle,
++                input_pending: false,
+             }],
+             panes: vec![ClientShellPane {
+                 pane_id: "w1:p1".into(),
+diff --git a/src/server/client_shell.rs b/src/server/client_shell.rs
+index 73e5f33..7d7b91f 100644
+--- a/src/server/client_shell.rs
++++ b/src/server/client_shell.rs
+@@ -137,11 +137,28 @@ pub(super) fn snapshot_with_completions(
+                 })
+                 .max_by_key(|activity| activity.priority())
+                 .unwrap_or_default();
++            let input_pending = state.panes.values().any(|pane| {
++                let terminal_id = &pane.attached_terminal_id;
++                let Some(runtime) = app.terminal_runtimes.get(terminal_id) else {
++                    return false;
++                };
++                match app
++                    .state
++                    .terminals
++                    .get(terminal_id)
++                    .and_then(|terminal| terminal.effective_known_agent())
++                {
++                    None => runtime.prompt_has_input(false),
++                    Some(crate::detect::Agent::Claude) => runtime.prompt_has_input(true),
++                    Some(_) => false,
++                }
++            });
+             protocol::ClientShellTab {
+                 title,
+                 path,
+                 ssh,
+                 activity,
++                input_pending,
+                 focused,
+                 tab_id,
+                 workspace_id: tab.workspace_id,
+diff --git a/src/server/mod.rs b/src/server/mod.rs
+index 2c87c6d..543d040 100644
+--- a/src/server/mod.rs
++++ b/src/server/mod.rs
+@@ -16,6 +16,7 @@ pub mod headless;
+ pub(crate) mod keybindings;
+ pub(crate) mod notifications;
+ pub(crate) mod pane_input;
++pub(crate) mod prompt_input;
+ #[cfg(test)]
+ mod render_scale_benchmark;
+ pub(crate) mod render_stream;
+diff --git a/src/server/prompt_input.rs b/src/server/prompt_input.rs
+new file mode 100644
+index 0000000..fdf261a
+--- /dev/null
++++ b/src/server/prompt_input.rs
+@@ -0,0 +1,127 @@
++use crate::ghostty::{PromptCell, Terminal};
++
++fn is_blank(cell: &PromptCell) -> bool {
++    cell.graphemes
++        .iter()
++        .all(|&codepoint| codepoint == u32::from(' ') || codepoint == 0xa0)
++}
++
++fn starts_with_rule(terminal: &Terminal, y: u16) -> bool {
++    terminal
++        .active_prompt_cell(0, u32::from(y))
++        .is_ok_and(|cell| cell.graphemes == [u32::from('─')])
++}
++
++pub(crate) fn agent_box_has_input(terminal: &Terminal) -> bool {
++    let (Ok(rows), Ok(cols)) = (terminal.rows(), terminal.cols()) else {
++        return false;
++    };
++    let mut rules = (0..rows).rev().filter(|&y| starts_with_rule(terminal, y));
++    let (Some(bottom), Some(top)) = (rules.next(), rules.next()) else {
++        return false;
++    };
++    (top + 1..bottom)
++        .flat_map(|y| (0..cols).map(move |x| (x, y)))
++        .filter_map(|(x, y)| terminal.active_prompt_cell(x, u32::from(y)).ok())
++        .filter(|cell| !is_blank(cell))
++        .skip(1)
++        .any(|cell| !cell.faint && !cell.inverse)
++}
++
++pub(crate) fn shell_prompt_has_input(terminal: &Terminal) -> bool {
++    if !terminal.cursor_at_prompt().unwrap_or(false) {
++        return false;
++    }
++    let (Ok(cols), Ok(mut end), Ok(mut y)) =
++        (terminal.cols(), terminal.cursor_x(), terminal.cursor_y())
++    else {
++        return false;
++    };
++    loop {
++        if (0..end).any(|x| {
++            terminal
++                .active_prompt_cell(x, u32::from(y))
++                .is_ok_and(|cell| cell.input && !is_blank(&cell))
++        }) {
++            return true;
++        }
++        if y == 0
++            || !terminal
++                .active_row_wrap_continuation(u32::from(y))
++                .unwrap_or(false)
++        {
++            return false;
++        }
++        y -= 1;
++        end = cols;
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn terminal(bytes: &str) -> Terminal {
++        let mut terminal = Terminal::new(20, 6, 0).expect("terminal");
++        terminal.write(bytes.as_bytes());
++        terminal
++    }
++
++    const RULE: &str = "────────────────────";
++
++    fn claude_box(input: &str) -> String {
++        format!("output\r\n{RULE}\r\n\x1b[2m❯\u{a0}\x1b[0m{input}\r\n{RULE}\r\n  status")
++    }
++
++    #[test]
++    fn claude_box_with_typed_text_has_input() {
++        assert!(agent_box_has_input(&terminal(&claude_box("ls\x1b[7m \x1b[0m"))));
++    }
++
++    #[test]
++    fn claude_box_with_the_bash_marker_and_a_command_has_input() {
++        let screen = format!("{RULE}\r\n! ls\r\n{RULE}");
++        assert!(agent_box_has_input(&terminal(&screen)));
++    }
++
++    #[test]
++    fn claude_box_with_only_the_cursor_or_a_placeholder_is_empty() {
++        assert!(!agent_box_has_input(&terminal(&claude_box("\x1b[7m \x1b[0m"))));
++        assert!(!agent_box_has_input(&terminal(&claude_box(
++            "\x1b[7mT\x1b[0m\x1b[2mry this\x1b[0m"
++        ))));
++    }
++
++    #[test]
++    fn a_screen_without_two_rules_has_no_agent_input() {
++        assert!(!agent_box_has_input(&terminal(&format!("{RULE}\r\n❯ ls"))));
++    }
++
++    fn prompt(input: &str) -> String {
++        format!("\x1b]133;A\x07$ \x1b]133;B\x07{input}")
++    }
++
++    #[test]
++    fn shell_prompt_with_typed_text_has_input() {
++        assert!(shell_prompt_has_input(&terminal(&prompt("ls"))));
++    }
++
++    #[test]
++    fn shell_prompt_with_only_an_autosuggestion_right_of_the_cursor_is_empty() {
++        assert!(!shell_prompt_has_input(&terminal(&prompt("\x1b7ls -la\x1b8"))));
++        assert!(!shell_prompt_has_input(&terminal(&prompt(""))));
++    }
++
++    #[test]
++    fn shell_input_that_wraps_onto_the_cursor_row_has_input() {
++        assert!(shell_prompt_has_input(&terminal(&prompt(
++            "echo 0123456789abcdef\x1b[1G"
++        ))));
++    }
++
++    #[test]
++    fn a_running_command_has_no_shell_input() {
++        let screen = format!("{}\r\n\x1b]133;C\x07output", prompt("ls"));
++        assert!(!shell_prompt_has_input(&terminal(&screen)));
++    }
++}
+diff --git a/src/terminal/runtime.rs b/src/terminal/runtime.rs
+index 23b61da..8930a22 100644
+--- a/src/terminal/runtime.rs
++++ b/src/terminal/runtime.rs
+@@ -364,6 +364,10 @@ impl TerminalRuntime {
+         self.0.visible_text()
+     }
+ 
++    pub(crate) fn prompt_has_input(&self, agent_box: bool) -> bool {
++        self.0.prompt_has_input(agent_box)
++    }
++
+     pub fn visible_ansi(&self) -> String {
+         self.0.visible_ansi()
+     }

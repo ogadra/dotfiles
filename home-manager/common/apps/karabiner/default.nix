@@ -25,6 +25,10 @@ let
     /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
   '';
 
+  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } ''
+    $CC ${./lock-screen.c} -o $out
+  '';
+
   mkEmacsLike = from: to: {
     type = "basic";
     conditions = [ unlessEmacsLike ];
@@ -126,6 +130,22 @@ let
         ];
 
         complex_modifications.rules = [
+          {
+            description = "Lock the screen with Control+F10";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f10";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${lockScreen}"; } ];
+              }
+            ];
+          }
           {
             description = "Sleep with Control+F11";
             manipulators = [
