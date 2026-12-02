@@ -56,6 +56,10 @@ in
   imports = [ ./signing.nix ];
 
   xdg.configFile = {
+    "wezterm/assets/plus-pattern.png".source = ./assets/plus-pattern.png;
+    "wezterm/background.lua".source = pkgs.replaceVars ./background.lua {
+      inherit blurConfig;
+    };
     "wezterm/color.lua".source = pkgs.replaceVars ./color.lua {
       inherit (nerv.focused)
         black
@@ -69,25 +73,6 @@ in
         teal
         white
         ;
-    };
-    "wezterm/tab-bar.lua".source = ./tab-bar.lua;
-    "wezterm/window.lua".source = ./window.lua;
-    "wezterm/keybinds.lua".source = pkgs.replaceVars ./keybinds.lua {
-      inherit
-        altCompose
-        forkClaude
-        herdrBin
-        mod
-        option
-        optionLetters
-        ;
-    };
-    "wezterm/background.lua".source = pkgs.replaceVars ./background.lua {
-      inherit blurConfig;
-    };
-    "wezterm/assets/plus-pattern.png".source = ./assets/plus-pattern.png;
-    "wezterm/render.lua".source = pkgs.replaceVars ./render.lua {
-      inherit platformConfig;
     };
     "wezterm/focus.lua".source = pkgs.replaceVars ./focus.lua {
       inherit (nerv.unfocused)
@@ -103,6 +88,21 @@ in
         white
         ;
     };
+    "wezterm/keybinds.lua".source = pkgs.replaceVars ./keybinds.lua {
+      inherit
+        altCompose
+        forkClaude
+        herdrBin
+        mod
+        option
+        optionLetters
+        ;
+    };
+    "wezterm/render.lua".source = pkgs.replaceVars ./render.lua {
+      inherit platformConfig;
+    };
+    "wezterm/tab-bar.lua".source = ./tab-bar.lua;
+    "wezterm/window.lua".source = ./window.lua;
   };
 
   programs.wezterm = {
