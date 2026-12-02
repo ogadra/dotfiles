@@ -25,6 +25,10 @@ let
     /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
   '';
 
+  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } ''
+    $CC ${./lock-screen.c} -o $out
+  '';
+
   mkEmacsLike = from: to: {
     type = "basic";
     conditions = [ unlessEmacsLike ];
@@ -138,15 +142,7 @@ let
                     optional = [ "caps_lock" ];
                   };
                 };
-                to = [
-                  {
-                    key_code = "q";
-                    modifiers = [
-                      "left_control"
-                      "left_command"
-                    ];
-                  }
-                ];
+                to = [ { shell_command = "${lockScreen}"; } ];
               }
             ];
           }
