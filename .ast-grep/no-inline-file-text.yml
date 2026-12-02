@@ -1,0 +1,37 @@
+id: no-inline-file-text
+language: nix
+severity: error
+message: write the file content in its own file and point source at it, through pkgs.replaceVars when it needs Nix values
+rule:
+  kind: binding
+  has:
+    field: expression
+    kind: indented_string_expression
+  any:
+    - has:
+        field: attrpath
+        regex: \.text$
+        has:
+          kind: string_expression
+    - has:
+        field: attrpath
+        regex: ^text$
+      inside:
+        kind: binding_set
+        inside:
+          kind: attrset_expression
+          any:
+            - inside:
+                kind: binding
+                has:
+                  field: attrpath
+                  has:
+                    kind: string_expression
+            - inside:
+                kind: apply_expression
+                inside:
+                  kind: binding
+                  has:
+                    field: attrpath
+                    has:
+                      kind: string_expression
