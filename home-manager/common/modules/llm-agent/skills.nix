@@ -24,14 +24,14 @@ in
   "grill-me" = ./skills/grill-me;
   "import-skill/SKILL.md" = ./skills/import-skill/SKILL.md;
   "pr-create/SKILL.md" = ./skills/pr-create/SKILL.md;
-  "pr-review/SKILL.md" = ./skills/pr-review/SKILL.md;
-  "pr-review/policies/absolute-rules.md" = ./skills/pr-review/policies/absolute-rules.md;
-  "pr-review/policies/ai-antipattern.md" = ./skills/pr-review/policies/ai-antipattern.md;
-  "pr-review/policies/architecture.md" = ./skills/pr-review/policies/architecture.md;
-  "pr-review/policies/code-quality.md" = ./skills/pr-review/policies/code-quality.md;
-  "pr-review/policies/security.md" = ./skills/pr-review/policies/security.md;
-  "pr-review/policies/stop-slop.md" = ./skills/pr-review/policies/stop-slop.md;
-  "pr-review/policies/testing.md" = ./skills/pr-review/policies/testing.md;
+  "review/SKILL.md" = ./skills/review/SKILL.md;
+  "review/policies/absolute-rules.md" = ./skills/review/policies/absolute-rules.md;
+  "review/policies/ai-antipattern.md" = ./skills/review/policies/ai-antipattern.md;
+  "review/policies/architecture.md" = ./skills/review/policies/architecture.md;
+  "review/policies/code-quality.md" = ./skills/review/policies/code-quality.md;
+  "review/policies/security.md" = ./skills/review/policies/security.md;
+  "review/policies/stop-slop.md" = ./skills/review/policies/stop-slop.md;
+  "review/policies/testing.md" = ./skills/review/policies/testing.md;
   "readable-writing" = ./skills/readable-writing;
   "terraform/SKILL.md" = ./skills/terraform/SKILL.md;
 }

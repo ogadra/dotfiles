@@ -226,7 +226,7 @@ jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/
 1. 作業レーンがコミットし、その一覧を `ready-to-push` で報告する
 2. 親がその報告を確かめる裏取りレーンを立てる
 3. 裏取りの結果で次の指示を決める
-    - 一致し、`/pr-review` の指摘がある場合
+    - 一致し、`/review` の指摘がある場合
         - 指摘を `AskUserQuestion` で中継し、直す指摘をユーザーに選んでもらう
             - `multiSelect: true` にする
             - 1問に4件までにし、5件以上なら問いを分ける
@@ -235,7 +235,7 @@ jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/
             - 作業レーンは直してコミットし、もう一度 `ready-to-push` で報告する
         - 選ばれた指摘が無い場合
             - 指摘が無い場合と同じ手順に進む
-    - 一致し、`/pr-review` の指摘が無い場合
+    - 一致し、`/review` の指摘が無い場合
         - 確かめたコミットのハッシュを控える
         - 作業レーンにpushを指示する
         - PRがまだ無い場合
@@ -412,7 +412,7 @@ task_id: <task_id>
 - git -C <パス> status、git -C <パス> log、git -C <パス> worktree list、git -C <パス> branch、gh pr list --head <ブランチ名>、gh pr view で、報告と事実を突き合わせる
 - ready-to-push の報告は、worktree のローカルのコミットを git -C <worktree> log、show、diff、status で確かめる
   - 結果には、確かめたブランチの先端のコミットのハッシュを書く
-  - 続けて /pr-review <worktreeの絶対パス> <分岐元ブランチ> を手順4まで回し、出力した指摘を結果に書く。手順5以降の指摘の選択、修正、pushは行わない
+  - 続けて /review <worktreeの絶対パス> <分岐元ブランチ> を手順4まで回し、出力した指摘を結果に書く。手順5以降の指摘の選択、修正、pushは行わない
 - pushed の報告は、git -C <worktree> ls-remote origin refs/heads/<ブランチ名> の先端が、指示ファイルに書いてあるハッシュと同じかだけを見る
 - pr-created の報告は、次のものを見る
   - git -C <worktree> ls-remote origin refs/heads/<ブランチ名> の先端が、指示ファイルに書いてあるハッシュと同じか
