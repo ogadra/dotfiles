@@ -20,11 +20,10 @@ deny() {
   exit 2
 }
 
-# shellcheck disable=SC2088
 is_lane_history_move() {
   local id='[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
-  local projects="~/\\.claude/projects/[A-Za-z0-9-]+/"
-  local lanes="~/\\.claude/orchestrator-lanes/"
+  local projects="[~]/\\.claude/projects/[A-Za-z0-9-]+/"
+  local lanes="[~]/\\.claude/orchestrator-lanes/"
   local archive="^mv ${projects}${id}\\.jsonl ${lanes}\$"
   local restore="^mv ${lanes}${id}\\.jsonl ${projects}\$"
   [[ "$1" =~ $archive || "$1" =~ $restore ]]
@@ -73,10 +72,9 @@ case "$TOOL" in
         # A prompt is typed into the worker's input box and mixes with the user's typing there, so messages go through SendMessage instead
         "herdr agent prompt"*) deny "herdr agent prompt is not allowed. Send instructions, rulings and notices to the worker's session with SendMessage." ;;
       esac
-      # shellcheck disable=SC2088
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | "~/.claude/scripts/orchestrator-lane.sh "* | "mkdir -p ~/.claude/orchestrator-lanes") ;;
+        "herdr "* | "jq "* | [~]"/.claude/scripts/orchestrator-lane.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
         "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
         *) deny "only herdr, jq, orchestrator-lane.sh and lane transcript moves run here." ;;
       esac
