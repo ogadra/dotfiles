@@ -20,6 +20,7 @@ deny() {
   exit 2
 }
 
+# shellcheck disable=SC2088
 is_lane_history_move() {
   local id='[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
   local projects="~/\\.claude/projects/[A-Za-z0-9-]+/"
