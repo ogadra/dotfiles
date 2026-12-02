@@ -1,0 +1,61 @@
+amends "package://github.com/jdx/hk/releases/download/v2.13.0/hk@2.13.0#/Config.pkl"
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    steps {
+      ["nixfmt"] {
+        glob = "**/*.nix"
+        fix = "nix fmt {{files}}"
+        exclusive = true
+      }
+      ["platform"] {
+        glob = "**/*.nix"
+        check = "ast-grep scan --rule .ast-grep/no-isdarwin.yml {{files}}"
+      }
+      ["comments"] {
+        glob = List("**/*.nix", "**/*.sh", "**/*.zsh", "**/*.py", "**/*.yml", "**/*.yaml", "**/*.toml", "**/*.pl")
+        check = #"""
+          awk '
+            FNR == 1 { run = 0; cont = 0 }
+            {
+              line = $0
+              sub(/^[ \t]+/, "", line)
+              comment = 0
+              # A shebang is not a comment, and -- only opens a Lua comment when it does not continue a backslashed line
+              if (line ~ /^#/ && line !~ /^#!/) { comment = 1; body = substr(line, 2) }
+              else if (line ~ /^--/ && !cont) { comment = 1; body = substr(line, 3) }
+              cont = ($0 ~ /\\$/)
+              if (!comment) { run = 0; next }
+              if (body ~ /^[ \t]*$/) { printf "%s:%d:%s\n", FILENAME, FNR, $0; blank = 1; run = 0; next }
+              # A commented-out line of code carries no prose, so it never continues a comment
+              if (body ~ /=/ || body ~ /;[ \t]*$/) { run = 0; next }
+              if (++run > 1) { printf "%s:%d:%s\n", FILENAME, FNR, $0; spans = 1 }
+            }
+            END {
+              if (blank) print "drop comments with no body" > "/dev/stderr"
+              if (spans) print "keep each comment on one line" > "/dev/stderr"
+              if (blank || spans) exit 1
+            }
+          ' {{files}}
+          """#
+      }
+      ["ruff-format"] {
+        glob = "**/*.py"
+        check = "uv run ruff format --check {{files}}"
+      }
+      ["ruff-check"] {
+        glob = "**/*.py"
+        check = "uv run ruff check {{files}}"
+      }
+      ["mypy"] {
+        glob = "**/*.py"
+        check = "uv run mypy"
+      }
+      ["systems"] {
+        glob = "**/*.nix"
+        check = "uv run --locked python .github/scripts/check_systems.py {{files}}"
+      }
+    }
+  }
+}

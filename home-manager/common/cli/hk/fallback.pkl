@@ -1,0 +1,42 @@
+amends "@configPkl@"
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["lefthook"] {
+        check = #"@bash@ @lefthookRun@ commit-msg "$COMMIT_MSG_FILE""#
+        env {
+          ["COMMIT_MSG_FILE"] = "{{commit_msg_file}}"
+        }
+      }
+    }
+  }
+  ["pre-commit"] {
+    steps {
+      ["lefthook"] {
+        check = "@bash@ @lefthookRun@ pre-commit"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["lefthook"] {
+        check = #"printf '%s' "$HOOK_STDIN" | @bash@ @lefthookRun@ pre-push $HOOK_ARGS"#
+        env {
+          ["HOOK_ARGS"] = "{{hook_args}}"
+          ["HOOK_STDIN"] = "{{hook_stdin}}"
+        }
+      }
+    }
+  }
+  ["prepare-commit-msg"] {
+    steps {
+      ["lefthook"] {
+        check = "@bash@ @lefthookRun@ prepare-commit-msg $HOOK_ARGS"
+        env {
+          ["HOOK_ARGS"] = "{{hook_args}}"
+        }
+      }
+    }
+  }
+}

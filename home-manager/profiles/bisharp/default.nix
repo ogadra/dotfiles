@@ -27,6 +27,7 @@ let
     ../../common/cli/gnumake
     ../../common/cli/gomi
     ../../common/cli/herdr
+    ../../common/cli/hk
     ../../common/cli/hunk
     ../../common/cli/jq
     ../../common/cli/mpv

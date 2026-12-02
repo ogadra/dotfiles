@@ -29,6 +29,7 @@ let
     export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.codex/config/.gitconfig}"
     export GIT_CONFIG_SYSTEM="''${GIT_CONFIG_SYSTEM:-/dev/null}"
     export CO_AUTHOR="Codex <199175422+chatgpt-codex-connector[bot]@users.noreply.github.com>"
+    ${lib.optionalString (!isucon) "export HK_PROFILE=llm-agent"}
 
     case "''${1-}" in
       ""|exec|e|review|resume|archive|unarchive|fork|sandbox)
@@ -88,8 +89,7 @@ in
       source = ./default.rules;
       force = true;
     };
-    ".codex/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".codex/config/.gitconfig".source = shared + "/.gitconfig";
     ".codex/AGENTS.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;

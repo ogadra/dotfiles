@@ -158,7 +158,6 @@
             packages = with pkgs; [
               ast-grep
               gitleaks
-              lefthook
               mypy
               ruff
               uv
