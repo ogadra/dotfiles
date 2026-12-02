@@ -127,6 +127,30 @@ let
 
         complex_modifications.rules = [
           {
+            description = "Lock the screen with Control+F10";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f10";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [
+                  {
+                    key_code = "q";
+                    modifiers = [
+                      "left_control"
+                      "left_command"
+                    ];
+                  }
+                ];
+              }
+            ];
+          }
+          {
             description = "Sleep with Control+F11";
             manipulators = [
               {
