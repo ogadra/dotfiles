@@ -28,7 +28,7 @@ in
       rm -rf "$app_dst"
       cp -R "${hammerspoon}/Applications/Hammerspoon.app" "$app_dst"
       chmod -R u+w "$app_dst"
-      [ "$running" = 1 ] && /usr/bin/open -a "$app_dst"
+      [ "$running" = 1 ] && /usr/bin/env -i /usr/bin/open -a "$app_dst"
       mkdir -p "$(dirname "$stamp")"
       printf '%s\n' "${hammerspoon.version}" > "$stamp"
     fi

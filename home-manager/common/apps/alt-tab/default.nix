@@ -122,7 +122,7 @@ in
       /bin/cp -R "$_dir/AltTab.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/AltTab.app
       rm -rf "$_zip" "$_dir"
-      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/AltTab.app
+      [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/AltTab.app
       /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
       printf '%s\n' "${version}" > "$_stamp"
     fi
