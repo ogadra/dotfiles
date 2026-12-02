@@ -120,6 +120,7 @@ in
     ".claude/scripts/ask-gate.sh" = mkScript (shared + "/scripts/ask-gate.sh");
     ".claude/scripts/unverified-gate.sh" = mkScript (shared + "/scripts/unverified-gate.sh");
     ".claude/scripts/orchestrator-gate.sh" = mkScript (shared + "/scripts/orchestrator-gate.sh");
+    ".claude/scripts/orchestrator-lane.sh" = mkScript (shared + "/scripts/orchestrator-lane.sh");
     ".claude/scripts/statusline.sh" = mkScript ./scripts/statusline.sh;
     ".claude/scripts/git/check.sh" = mkScript (shared + "/scripts/git/check.sh");
     ".claude/scripts/git/block-default-commit.sh" = mkScript (

@@ -33,8 +33,9 @@ disable-model-invocation: true
         - 「道具の使い分け」に挙げた操作
     - 引数
         - 展開済みの値を直書きする
-- `uuidgen`
-    - レーンのセッションIDを決める
+- `~/.claude/scripts/orchestrator-lane.sh`
+    - レーンを起動する
+    - レーンを起動しなおす
 - `mkdir -p ~/.claude/orchestrator-lanes`
     - 履歴の退避先を作る
 - `mv`
@@ -60,7 +61,7 @@ disable-model-invocation: true
 
 ## 道具の使い分け
 
-初回の指示は `herdr agent start` の起動引数としてclaudeへ渡す。それ以外のメッセージは、向きを問わずClaude Codeの `SendMessage` で送る。
+初回の指示は `orchestrator-lane.sh` に指示ファイルのパスとして渡し、claudeの起動引数に載せる。それ以外のメッセージは、向きを問わずClaude Codeの `SendMessage` で送る。
 
 宛先は相手のセッション名にする。
 
@@ -71,9 +72,6 @@ disable-model-invocation: true
 
 herdrは次の操作に使う。
 
-- レーンを起動する
-    - `herdr tab create`
-    - `herdr agent start`
 - レーンを閉じる
     - `herdr tab close`
 - 画面を読む
@@ -138,52 +136,57 @@ herdrは次の操作に使う。
 ### 3. 作業レーンを立てる
 
 ```bash
-uuidgen
-# 出力をレーンのセッションIDとして控え、レーンを起動しなおすときに使う
-herdr tab create --workspace <ws> --cwd <対象リポジトリの絶対パス> --label <task_id> --no-focus
-# 出力の root_pane.pane_id を控える（監視・承認で使う）
-herdr agent start <task_id> --kind claude --pane <pane> -- --session-id <セッションID> -n orch-<task_id> "<指示ファイルの絶対パス> を読んで従ってください"
+~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス>
 ```
 
-- 起動引数
+スクリプトは次の順に動く。
+
+1. `uuidgen` でレーンのセッションIDを決める
+2. 対象リポジトリのディレクトリ名と同じlabelのworkspaceを探す
+    - ある場合
+        - その中に `<task_id>` のタブを作る
+    - 無い場合
+        - そのlabelでworkspaceを作り、最初のタブの名前を `<task_id>` にする
+3. `{"session_id", "workspace_id", "pane_id"}` のJSONを1行出す
+4. `herdr agent start` で、そのpaneにclaudeを起動する
     - `--session-id`
-        - 控えたセッションID
+        - 1.で決めたセッションID
     - `-n`
+        - `orch-<task_id>`
         - `claude -r` の候補で、ユーザーがレーンだと見分けるための名前
     - プロンプト
-        - 指示ファイルのパスを読ませる1行だけにする
-- `herdr agent start` がtimeoutを返した場合
-    - `herdr agent get <pane>` でclaudeが起動したかを確かめる
-    - 起動していた場合
-        - 進む
-    - 起動していなかった場合
-        - 「レーンを起動しなおす」の手順に従う
+        - 指示ファイルのパスを読ませる1行
+
+親は出力のJSONを控える。
+
+- `session_id`
+    - レーンを起動しなおすときと、履歴を退避するときに使う
+- `pane_id`
+    - 監視と承認で使う
+
+スクリプトが `herdr agent start` の失敗で終わった場合は、次の順に進める。
+
+1. `herdr agent get <pane>` でclaudeが起動したかを確かめる
+2. 起動していた場合
+    - 進む
+3. 起動していなかった場合
+    - 「レーンを起動しなおす」の手順に従う
 
 #### レーンを起動しなおす
 
-起動しなおすpaneを用意する。
-
-- タブが残っている場合
-    - `herdr pane process-info <pane>` で、paneがshellへ戻っていることを確かめる
-- ユーザーかワーカーがタブを閉じた場合
-    1. 「3. 作業レーンを立てる」と同じ `herdr tab create` でタブを作る
-    2. 新しいpaneを控える
-
-次に、控えたセッションIDの履歴があるかを調べる。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
-
-```bash
-jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/<セッションID>.jsonl
-```
-
-- 履歴がある場合
-    - 次のコマンドでそのセッションを開く
+1. タブが残っている場合
+    - `herdr tab close` で閉じる
+2. 控えたセッションIDを4つ目の引数に足して、スクリプトを実行する
 
     ```bash
-    herdr agent start <task_id> --kind claude --pane <pane> -- --resume <セッションID>
+    ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス> <セッションID>
     ```
 
-- 履歴が無い場合
-    - 「3. 作業レーンを立てる」と同じ `herdr agent start` を同じセッションIDで実行する
+    - そのセッションIDの履歴が `~/.claude/projects/<履歴のディレクトリ名>/` にある場合
+        - `claude --resume` でそのセッションを開く
+    - 履歴が無い場合
+        - 初回と同じ引数で、同じセッションIDのclaudeを起動する
+3. 出力の `pane_id` を控えなおす
 
 ### 4. 裏取りレーンを立てる
 
@@ -337,7 +340,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 
 #### レーンの履歴を退避する
 
-`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。
+`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
 
 ```bash
 mkdir -p ~/.claude/orchestrator-lanes

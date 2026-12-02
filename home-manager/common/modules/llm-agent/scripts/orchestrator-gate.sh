@@ -16,7 +16,7 @@ flag="$flag_dir/${SESSION_ID//[^[:alnum:]-]/_}"
 
 deny() {
   # shellcheck disable=SC2016
-  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `herdr tab create` + `herdr agent start` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
+  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `~/.claude/scripts/orchestrator-lane.sh` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
   exit 2
 }
 
@@ -72,11 +72,12 @@ case "$TOOL" in
         # A prompt is typed into the worker's input box and mixes with the user's typing there, so messages go through SendMessage instead
         "herdr agent prompt"*) deny "herdr agent prompt is not allowed. Send instructions, rulings and notices to the worker's session with SendMessage." ;;
       esac
+      # shellcheck disable=SC2088
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | "uuidgen" | "mkdir -p ~/.claude/orchestrator-lanes") ;;
+        "herdr "* | "jq "* | "~/.claude/scripts/orchestrator-lane.sh "* | "mkdir -p ~/.claude/orchestrator-lanes") ;;
         "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
-        *) deny "only herdr, jq, uuidgen and lane transcript moves run here." ;;
+        *) deny "only herdr, jq, orchestrator-lane.sh and lane transcript moves run here." ;;
       esac
     done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
     ;;
