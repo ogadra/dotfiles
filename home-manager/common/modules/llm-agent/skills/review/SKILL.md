@@ -58,6 +58,8 @@ Agentツールを同一メッセージ内で7個並列に呼び出す。各サ�
 
 サブエージェントの `subagent_type` は `general-purpose` を使う。
 
+サブエージェントの代わりにherdrのタブでレビューを回した場合は、結果を受け取ったタブを `herdr tab close` で閉じる。
+
 #### 観点とポリシーファイル対応表
 
 すべて `~/.claude/skills/review/policies/` 配下のファイルをReadで開かせる。
