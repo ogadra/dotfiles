@@ -38,7 +38,7 @@ while IFS= read -r SEG; do
   label=$(herdr workspace get "$workspace" | jq -r '.result.workspace.label // ""')
   [ -n "$label" ] || continue
   [ "$name" = "$label" ] && continue
-  printf 'Blocked: %s is in repository %s, but workspace %s is labelled %s. Open it in the workspace labelled %s: find its id with herdr workspace list, or create it with herdr workspace create --cwd %s --label %s --no-focus. The orchestrator lane workflow does both automatically.\n' \
+  printf '拒否しました: %s はリポジトリ %s にありますが、workspace %s のlabelは %s です。herdr workspace list でIDを確認するか、herdr workspace create --cwd %s --label %s --no-focus で作成し、labelが %s のworkspaceで開いてください。orchestrator laneでは自動で設定されます。\n' \
     "$cwd" "$repo" "$workspace" "$label" "$name" "$repo" "$name" >&2
   exit 2
 done
