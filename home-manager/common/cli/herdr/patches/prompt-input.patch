@@ -119,7 +119,7 @@ diff --git a/src/client/shell/sidebar_tabs.rs b/src/client/shell/sidebar_tabs.rs
 index f7942ef..4c50736 100644
 --- a/src/client/shell/sidebar_tabs.rs
 +++ b/src/client/shell/sidebar_tabs.rs
-@@ -228,30 +228,34 @@ fn tab_status_icon(
+@@ -228,30 +228,37 @@ fn tab_status_icon(
      tab: &ClientShellTab,
      config: &ClientShellConfig,
  ) -> (&'static str, ratatui::style::Color) {
@@ -156,13 +156,16 @@ index f7942ef..4c50736 100644
 +            ClientShellTabActivity::Idle => ("□", AgentStatus::Idle),
 +        }
 +    };
-+    let color = if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
-+        config.palette.mauve
-+    } else {
-+        status_color(status, &config.palette)
-     };
--    (icon, status_color(status, &config.palette))
-+    (icon, color)
+-    };
++    if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
++        let icon = match icon {
++            "○" => "●",
++            "□" => "■",
++            icon => icon,
++        };
++        return (icon, config.palette.mauve);
++    }
+     (icon, status_color(status, &config.palette))
  }
  
  fn focused_workspace_tabs(snapshot: &ClientShellSnapshot) -> impl Iterator<Item = &ClientShellTab> {
@@ -250,7 +253,7 @@ index 76ded33..ce52362 100644
          });
      }
      projected.focused_tab_id = Some(format!("tab_{focused}"));
-@@ -381,3 +382,60 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+@@ -381,3 +382,61 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
      state.set_snapshot(Box::new(projected));
      assert_eq!(space_icon(&mut state), ("●".to_owned(), palette.teal));
  }
@@ -286,7 +289,7 @@ index 76ded33..ce52362 100644
 +}
 +
 +#[test]
-+fn a_space_with_a_tab_whose_prompt_holds_typed_text_turns_mauve_unless_busy() {
++fn a_space_with_a_tab_whose_prompt_holds_typed_text_shows_a_filled_mauve_icon_unless_busy() {
 +    let mut state = sidebar_tabs_state(2, 1);
 +    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
 +    projected.workspaces[0].agent_status = AgentStatus::Unknown;
@@ -296,20 +299,21 @@ index 76ded33..ce52362 100644
 +    }
 +    projected.tabs[1].input_pending = true;
 +    state.set_snapshot(Box::new(projected.clone()));
-+    let space_icon_color = |state: &mut ClientShellState| {
++    let space_icon_cell = |state: &mut ClientShellState| {
 +        let frame = state.compose(106, 30).expect("sidebar tabs");
 +        let layout = state.layout(106, 30);
 +        let buffer = frame.to_ratatui_buffer().expect("sidebar tabs buffer");
 +        let (column, row) = cell_symbol_position(&frame, layout.sidebar, "client-shell");
-+        buffer.cell((column - 2, row)).expect("space icon cell").fg
++        let cell = buffer.cell((column - 2, row)).expect("space icon cell");
++        (cell.symbol().to_owned(), cell.fg)
 +    };
 +    let palette = state.config.palette.clone();
 +
-+    assert_eq!(space_icon_color(&mut state), palette.mauve);
++    assert_eq!(space_icon_cell(&mut state), ("■".to_owned(), palette.mauve));
 +
 +    projected.workspaces[0].agent_status = AgentStatus::Working;
 +    state.set_snapshot(Box::new(projected));
-+    assert_eq!(space_icon_color(&mut state), palette.yellow);
++    assert_eq!(space_icon_cell(&mut state).1, palette.yellow);
 +}
 diff --git a/src/pane.rs b/src/pane.rs
 index f80baeb..bd9d2f2 100644
