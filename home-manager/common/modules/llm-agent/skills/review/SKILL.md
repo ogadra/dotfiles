@@ -1,12 +1,12 @@
 ---
 name: review
-description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`. Fans out subagents for absolute-rules, stop-slop, security, architecture, code-quality, testing, and ai-antipattern.
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Read, Edit, Write, Glob, Grep, Agent
+description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel using herdr lanes, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`.
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(~/.claude/scripts/review-lanes.sh:*), Bash(herdr:*), Read, Edit, Write, Glob, Grep
 ---
 
 # Review
 
-引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、複数観点のサブエージェントに並列実行させ、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーにチェックボックスで選ばせ、選ばれたものを同じセッションで修正する。
+引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、herdrの別タブで複数観点から並列に行い、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーに選ばせ、選ばれたものを同じセッションで修正する。
 
 ## 引数
 
@@ -37,7 +37,7 @@ git -C <worktree> log --format='%s%n%n%b' <分岐元ブランチ>..HEAD
 git -C <worktree> diff <分岐元ブランチ>...HEAD
 ```
 
-- サブエージェントに渡すもの
+- レビュー担当へ渡すもの
     - PRタイトル
         - ブランチ名
     - PR本文
@@ -45,18 +45,17 @@ git -C <worktree> diff <分岐元ブランチ>...HEAD
 
 diffは大きくても全部をレビュー対象にする。
 
-### 2. 並列レビューの実行
+### 2. herdrレーンで並列レビュー
 
-Agentツールを同一メッセージ内で7個並列に呼び出す。各サブエージェントに以下を渡す。
+PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで7つのherdrレーンを起動する。
 
-- PRタイトル
-- PR本文
-- 完全なdiff
-- 担当観点
-- ポリシーファイルの絶対パス
-- 出力フォーマット指定
+```bash
+~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
+```
 
-サブエージェントの `subagent_type` は `general-purpose` を使う。
+コンテキストファイルにはPRタイトル、PR本文、完全なdiffを記載する。ブランチのレビューでは、タイトルにブランチ名、本文にコミットメッセージの一覧を使う。出力されたJSONからpane IDを控え、すべてのレーンから結果を受け取ったら `herdr tab close <pane_id>` で閉じる。
+
+スクリプトは7観点分の指示ファイルを作成し、各レーンのJSONにpane IDと観点名を付けて返す。
 
 #### 観点とポリシーファイル対応表
 
@@ -72,51 +71,9 @@ Agentツールを同一メッセージ内で7個並列に呼び出す。各サ�
 | testing | `testing.md` |
 | ai-antipattern | `ai-antipattern.md` |
 
-#### サブエージェントへのプロンプトテンプレート
-
-```
-あなたはPRレビュアーである。担当観点は「<観点名>」。
-
-# 参照すべきポリシー
-以下をReadで読んでから判定する。読まずに判定しない。
-<ポリシーファイルの絶対パス>
-
-# レビュー対象
-## PRタイトル
-<title>
-
-## PR本文
-<body>
-
-## 差分
-<full diff>
-
-# 出力ルール
-- 良い点や要約は書かない。指摘のみ。
-- 各指摘は以下の形式で列挙する。指摘がなければ空の配列 `[]` だけを返す。
-
-```json
-[
-  {
-    "severity": "REJECT" | "Warning",
-    "file": "<repo-relative path>",
-    "line": <行番号または範囲 "12-18">,
-    "category": "<ポリシー内の該当項目番号または節名>",
-    "problem": "<何が問題か1-2文>",
-    "fix": "<どう直すか1-2文>"
-  }
-]
-```
-
-- ファイルと行番号はdiffから実在する箇所を必ず示す。
-- 推測ではなく、diffの実コードで確認できた事実だけを指摘する。
-- 担当観点の外の問題は指摘しない。
-- 3件以上の同種指摘は代表1件にまとめて他該当行を列挙する。
-```
-
 ### 3. 結果の統合
 
-7つのサブエージェントから返ったfindingsをマージする。
+7つのレーンから返ったfindingsをマージする。
 
 - 同一の file, line, problem をもつ重複
     - 1件に統合する
