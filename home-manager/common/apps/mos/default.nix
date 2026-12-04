@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  version = "4.2.1";
-  build = "20260531.1";
+  version = "4.4.1";
+  build = "20261204.4";
   zipUrl = "https://github.com/Caldis/Mos/releases/download/${version}/Mos.Versions.${version}-${build}.zip";
-  zipSha256 = "2ea69e96f092e44dada93a55bda1cddab3329c527bbd5f06e00dfb78e953960a";
+  zipSha256 = "afe26832ecc154bf85d7c44e112f6c2baf3d6a42adcea9fed3e2603b0caf6c35";
 in
 {
   targets.darwin.defaults."com.caldis.Mos" = {
