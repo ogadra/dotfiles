@@ -74,9 +74,9 @@ case "$TOOL" in
       esac
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | [~]"/.claude/scripts/orchestrator-lane.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
+        "herdr "* | "jq "* | [~]"/.claude/scripts/orchestrator-lane.sh "* | [~]"/.claude/scripts/review-lanes.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
         "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
-        *) deny "only herdr, jq, orchestrator-lane.sh and lane transcript moves run here." ;;
+        *) deny "only herdr, jq, lane launchers and lane transcript moves run here." ;;
       esac
     done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
     ;;
