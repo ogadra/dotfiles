@@ -68,6 +68,9 @@ in
     ".config/devin/scripts/send-text.sh" = mkScript (shared + "/scripts/send-text.sh");
     ".config/devin/scripts/rtk-hook.sh" = mkScript (shared + "/scripts/rtk-hook.sh");
     ".config/devin/scripts/herdr-name-tab.sh" = mkScript (shared + "/scripts/herdr-name-tab.sh");
+    ".config/devin/scripts/block-herdr-workspace.sh" = mkScript (
+      shared + "/scripts/block-herdr-workspace.sh"
+    );
     ".config/devin/scripts/ensure-trailing-newline.sh" = mkScript (
       shared + "/scripts/ensure-trailing-newline.sh"
     );
