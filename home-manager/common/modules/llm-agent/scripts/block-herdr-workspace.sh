@@ -38,7 +38,7 @@ while IFS= read -r SEG; do
   label=$(herdr workspace get "$workspace" | jq -r '.result.workspace.label // ""')
   [ -n "$label" ] || continue
   [ "$name" = "$label" ] && continue
-  printf '拒否しました: %s はリポジトリ %s にありますが、workspace %s のlabelは %s です。herdr workspace list でIDを確認するか、herdr workspace create --cwd %s --label %s --no-focus で作成し、labelが %s のworkspaceで開いてください。orchestrator laneでは自動で設定されます。\n' \
+  printf '操作を拒否した。\n「%s」はリポジトリ「%s」にあるが、workspace「%s」のlabelは「%s」だ。\nlabelが「%s」のworkspaceで開く。\nworkspace一覧は「herdr workspace list」で確認できる。\nworkspaceを作るには「herdr workspace create --cwd %s --label %s --no-focus」を実行する。\norchestrator laneならworkspaceを自動で用意する。\n' \
     "$cwd" "$repo" "$workspace" "$label" "$name" "$repo" "$name" >&2
   exit 2
 done
