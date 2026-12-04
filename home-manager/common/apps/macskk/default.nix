@@ -5,9 +5,9 @@
   ...
 }:
 let
-  version = "2.15.0";
+  version = "2.23.0";
   dmgUrl = "https://github.com/mtgto/macSKK/releases/download/${version}/macSKK-${version}.dmg";
-  dmgSha256 = "114cbb9892ff41100bfbd50db61c4761ca1829c8f9b2a49e396419b813d19ac8";
+  dmgSha256 = "567d2fceaada47cd9a933b4e2e3da4eedc91f4268125dd5c947d2dae451cf723";
 
   # An input method under ~/Library/Input Methods/ installs without sudo
   installDir = "$HOME/Library/Input Methods";
