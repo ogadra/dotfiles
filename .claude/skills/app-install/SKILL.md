@@ -17,7 +17,7 @@ user-invocable: true
 
 ## Nixで入れる
 
-アプリは次の順に探し、最初に見つかった方法でNixから入れる。Homebrewは使わない。macOSのGUIアプリは次の節に従う。
+アプリはmacOSでもNixOSでも次の順に探し、最初に見つかった方法でNixから入れる。Homebrewは使わない。
 
 1. Home Managerの `programs.<app>` か `services.<app>`
 2. nixpkgsのパッケージ
@@ -29,37 +29,33 @@ user-invocable: true
 
 ## macOSのGUIアプリ
 
-GUIアプリは公式の公証済みリリースを `/Applications` にコピーする。nixpkgsのビルドはad-hoc署名なので、再ビルドのたびにcdhashが変わり、アクセシビリティや画面収録などのTCCの許可が外れる。
-
 ### 入れ方
 
-- `home.activation` のスクリプトで公式リリースを入れる
-    1. DMGかzipをダウンロードする
-    2. sha256を確かめる
-    3. `/Applications` にコピーする
-    4. 入れたバージョンを `${config.xdg.stateHome}/dotfiles/apps/<app>.version` に書く
-- 入れ直す条件
-    - `<app>.version` のバージョンとモジュールのバージョンが違う
-- 入れ直す前
-    - 動いているアプリを止める
-- 入れ直したあと
-    - 止めたアプリを起動し直す
-- バージョンを固定する前
-    - `spctl -a -vv <App>.app` で公証済みかを確かめる
-- 例
-    - `home-manager/common/apps/alt-tab`
-    - `home-manager/common/apps/raycast`
+- nixpkgsにあるとき
+    - `home.activation` のスクリプトでパッケージの `Applications/<App>.app` を `/Applications` にコピーする
+    - 例
+        - `home-manager/common/apps/chrome`
+- nixpkgsにないとき
+    - `home.activation` のスクリプトで公式リリースを入れる
+        1. DMGかzipをダウンロードする
+        2. sha256を確かめる
+        3. `/Applications` にコピーする
+        4. 入れたバージョンを `${config.xdg.stateHome}/dotfiles/apps/<app>.version` に書く
+    - 入れ直す条件
+        - `<app>.version` のバージョンとモジュールのバージョンが違う
+    - 入れ直す前
+        - 動いているアプリを止める
+    - 入れ直したあと
+        - 止めたアプリを起動し直す
+    - 例
+        - `home-manager/common/apps/alt-tab`
+        - `home-manager/common/apps/raycast`
 
 ### 設定
 
 - `targets.darwin.defaults` か、`xdg.configFile` などで設定ファイルを直接書く
 - 例
     - `home-manager/common/apps/alt-tab` の `targets.darwin.defaults`
-
-### nixpkgsのビルドから移るとき
-
-- `tccutil reset <Service> <bundle-id>` で古いcdhashに結び付いたTCCの項目を消す
-- アプリが自分で登録した古いLaunchAgentが `/nix/store` を指していれば消す
 
 ## プラットフォームで分ける
 
@@ -70,8 +66,9 @@ GUIアプリは公式の公証済みリリースを `/Applications` にコピー
     - macOSだけの設定は `lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux)` で囲む
     - `isDarwin` は使わない
     - `pkgs` を使ったトップレベルの `if` で分けない。無限再帰になる
-- nixpkgsのパッケージと `services.*`
+- GUIアプリの `home.packages` と `services.*`
     - `lib.mkIf pkgs.stdenv.hostPlatform.isLinux` でNixOSだけに入れる
+    - macOSでは前の節のとおり `/Applications` にコピーする
     - 例
         - `home-manager/common/apps/asyar`
         - `home-manager/common/apps/espanso`
