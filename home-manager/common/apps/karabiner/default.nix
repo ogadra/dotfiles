@@ -5,9 +5,9 @@
   ...
 }:
 let
-  version = "16.3.0";
+  version = "17.0.0";
   dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "19cce7bed3d48a722242ca683bd1bae406b6a87fed520728d1c91dee175b75e4";
+  dmgSha256 = "97730c7d4dc831cf2fb5b5ee534ed19f885b205bf8470bf6b201f932046a53aa";
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"
@@ -23,6 +23,10 @@ let
     /usr/bin/pmset sleepnow
     /bin/sleep 5
     /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
+  '';
+
+  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } ''
+    $CC ${./lock-screen.c} -o $out
   '';
 
   mkEmacsLike = from: to: {
@@ -126,6 +130,22 @@ let
         ];
 
         complex_modifications.rules = [
+          {
+            description = "Lock the screen with Control+F10";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f10";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${lockScreen}"; } ];
+              }
+            ];
+          }
           {
             description = "Sleep with Control+F11";
             manipulators = [

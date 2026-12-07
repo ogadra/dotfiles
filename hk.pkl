@@ -9,9 +9,9 @@ hooks {
         fix = "nix fmt {{files}}"
         exclusive = true
       }
-      ["platform"] {
+      ["ast-grep"] {
         glob = "**/*.nix"
-        check = "ast-grep scan --rule .ast-grep/no-isdarwin.yml {{files}}"
+        check = "ast-grep scan {{files}}"
       }
       ["comments"] {
         glob = List("**/*.nix", "**/*.sh", "**/*.zsh", "**/*.py", "**/*.yml", "**/*.yaml", "**/*.toml", "**/*.pl")

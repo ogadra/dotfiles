@@ -5,10 +5,6 @@ interface Asset {
   name: string;
 }
 
-interface RaycastRelease {
-  builds: { url: string }[];
-}
-
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url);
   if (!response.ok) {
@@ -23,10 +19,6 @@ async function candidateUrls(template: string): Promise<string[]> {
     const [, prefix, repo, tag] = github;
     const { assets } = await fetchJson<{ assets: Asset[] }>(`https://api.github.com/repos/${repo}/releases/tags/${tag}`);
     return assets.map((asset) => prefix + asset.name);
-  }
-  if (template.startsWith("https://x-r2.raycast-releases.com/")) {
-    const { releases } = await fetchJson<{ releases: RaycastRelease[] }>("https://x.raycast-releases.com/releases");
-    return releases.flatMap((release) => release.builds.map((build) => build.url));
   }
   throw new Error(`${file} builds a URL from build on an unsupported host`);
 }

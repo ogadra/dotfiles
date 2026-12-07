@@ -1,6 +1,7 @@
 { ... }:
 let
   appConfigs = [
+    ../../common/apps/asyar
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor

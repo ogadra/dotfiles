@@ -33,8 +33,9 @@ disable-model-invocation: true
         - 「道具の使い分け」に挙げた操作
     - 引数
         - 展開済みの値を直書きする
-- `uuidgen`
-    - レーンのセッションIDを決める
+- `~/.claude/scripts/orchestrator-lane.sh`
+    - レーンを起動する
+    - レーンを起動しなおす
 - `mkdir -p ~/.claude/orchestrator-lanes`
     - 履歴の退避先を作る
 - `mv`
@@ -60,7 +61,7 @@ disable-model-invocation: true
 
 ## 道具の使い分け
 
-初回の指示は `herdr agent start` の起動引数としてclaudeへ渡す。それ以外のメッセージは、向きを問わずClaude Codeの `SendMessage` で送る。
+初回の指示は `orchestrator-lane.sh` に指示ファイルのパスとして渡し、claudeの起動引数に載せる。それ以外のメッセージは、向きを問わずClaude Codeの `SendMessage` で送る。
 
 宛先は相手のセッション名にする。
 
@@ -71,9 +72,6 @@ disable-model-invocation: true
 
 herdrは次の操作に使う。
 
-- レーンを起動する
-    - `herdr tab create`
-    - `herdr agent start`
 - レーンを閉じる
     - `herdr tab close`
 - 画面を読む
@@ -138,52 +136,57 @@ herdrは次の操作に使う。
 ### 3. 作業レーンを立てる
 
 ```bash
-uuidgen
-# 出力をレーンのセッションIDとして控え、レーンを起動しなおすときに使う
-herdr tab create --workspace <ws> --cwd <対象リポジトリの絶対パス> --label <task_id> --no-focus
-# 出力の root_pane.pane_id を控える（監視・承認で使う）
-herdr agent start <task_id> --kind claude --pane <pane> -- --session-id <セッションID> -n orch-<task_id> "<指示ファイルの絶対パス> を読んで従ってください"
+~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス>
 ```
 
-- 起動引数
+スクリプトは次の順に動く。
+
+1. `uuidgen` でレーンのセッションIDを決める
+2. 対象リポジトリのディレクトリ名と同じlabelのworkspaceを探す
+    - ある場合
+        - その中に `<task_id>` のタブを作る
+    - 無い場合
+        - そのlabelでworkspaceを作り、最初のタブの名前を `<task_id>` にする
+3. `{"session_id", "workspace_id", "pane_id"}` のJSONを1行出す
+4. `herdr agent start` で、そのpaneにclaudeを起動する
     - `--session-id`
-        - 控えたセッションID
+        - 1.で決めたセッションID
     - `-n`
+        - `orch-<task_id>`
         - `claude -r` の候補で、ユーザーがレーンだと見分けるための名前
     - プロンプト
-        - 指示ファイルのパスを読ませる1行だけにする
-- `herdr agent start` がtimeoutを返した場合
-    - `herdr agent get <pane>` でclaudeが起動したかを確かめる
-    - 起動していた場合
-        - 進む
-    - 起動していなかった場合
-        - 「レーンを起動しなおす」の手順に従う
+        - 指示ファイルのパスを読ませる1行
+
+親は出力のJSONを控える。
+
+- `session_id`
+    - レーンを起動しなおすときと、履歴を退避するときに使う
+- `pane_id`
+    - 監視と承認で使う
+
+スクリプトが `herdr agent start` の失敗で終わった場合は、次の順に進める。
+
+1. `herdr agent get <pane>` でclaudeが起動したかを確かめる
+2. 起動していた場合
+    - 進む
+3. 起動していなかった場合
+    - 「レーンを起動しなおす」の手順に従う
 
 #### レーンを起動しなおす
 
-起動しなおすpaneを用意する。
-
-- タブが残っている場合
-    - `herdr pane process-info <pane>` で、paneがshellへ戻っていることを確かめる
-- ユーザーかワーカーがタブを閉じた場合
-    1. 「3. 作業レーンを立てる」と同じ `herdr tab create` でタブを作る
-    2. 新しいpaneを控える
-
-次に、控えたセッションIDの履歴があるかを調べる。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
-
-```bash
-jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/<セッションID>.jsonl
-```
-
-- 履歴がある場合
-    - 次のコマンドでそのセッションを開く
+1. タブが残っている場合
+    - `herdr tab close` で閉じる
+2. 控えたセッションIDを4つ目の引数に足して、スクリプトを実行する
 
     ```bash
-    herdr agent start <task_id> --kind claude --pane <pane> -- --resume <セッションID>
+    ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス> <セッションID>
     ```
 
-- 履歴が無い場合
-    - 「3. 作業レーンを立てる」と同じ `herdr agent start` を同じセッションIDで実行する
+    - そのセッションIDの履歴が `~/.claude/projects/<履歴のディレクトリ名>/` にある場合
+        - `claude --resume` でそのセッションを開く
+    - 履歴が無い場合
+        - 初回と同じ引数で、同じセッションIDのclaudeを起動する
+3. 出力の `pane_id` を控えなおす
 
 ### 4. 裏取りレーンを立てる
 
@@ -191,8 +194,9 @@ jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/
 
 - 立て方
     - 作業レーンと同じ
-    - `--label`
+    - `orchestrator-lane.sh` の第1引数
         - `verify-<task_id>`
+        - claudeは `orch-verify-<task_id>` の名前で起動する
     - 指示文
         - 「裏取りレーンへ渡す指示文の雛形」に、「6. 監視、裏取り、ユーザーへの中継」で挙げた確かめる内容を書き足す
 - 閉じるとき
@@ -223,7 +227,16 @@ jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/
 1. 作業レーンがコミットし、その一覧を `ready-to-push` で報告する
 2. 親がその報告を確かめる裏取りレーンを立てる
 3. 裏取りの結果で次の指示を決める
-    - 一致した場合
+    - 一致し、`/review` の指摘がある場合
+        - 指摘を `AskUserQuestion` で中継し、直す指摘をユーザーに選んでもらう
+            - `multiSelect: true` にする
+            - 1問に4件までにし、5件以上なら問いを分ける
+        - 選ばれた指摘がある場合
+            - その指摘を作業レーンへ送り、直させる
+            - 作業レーンは直してコミットし、もう一度 `ready-to-push` で報告する
+        - 選ばれた指摘が無い場合
+            - 指摘が無い場合と同じ手順に進む
+    - 一致し、`/review` の指摘が無い場合
         - 確かめたコミットのハッシュを控える
         - 作業レーンにpushを指示する
         - PRがまだ無い場合
@@ -247,6 +260,10 @@ jq -rn 'input | .sessionId' ~/.claude/projects/<履歴のディレクトリ名>/
 
 `[orchestrator:verify ...]` が届くたびに、作業レーンの報告と、裏取りの結果と根拠を1件ずつまとめてユーザーへ書く。不一致なら、食い違った点も書く。
 
+- 次の作業
+    - 提案しない
+    - 進めるかを `AskUserQuestion` で聞かない
+    - マージなどの次の作業は、ユーザーが自分から指示する
 - ユーザーが決めることがある場合
     - まとめを書いた同じ返答の中で `AskUserQuestion` を呼ぶ
     - 1件を1問にする
@@ -337,7 +354,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 
 #### レーンの履歴を退避する
 
-`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。
+`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
 
 ```bash
 mkdir -p ~/.claude/orchestrator-lanes
@@ -396,6 +413,7 @@ task_id: <task_id>
 - git -C <パス> status、git -C <パス> log、git -C <パス> worktree list、git -C <パス> branch、gh pr list --head <ブランチ名>、gh pr view で、報告と事実を突き合わせる
 - ready-to-push の報告は、worktree のローカルのコミットを git -C <worktree> log、show、diff、status で確かめる
   - 結果には、確かめたブランチの先端のコミットのハッシュを書く
+  - 続けて /review <worktreeの絶対パス> <分岐元ブランチ> を手順4まで回し、出力した指摘を結果に書く。手順5以降の指摘の選択、修正、pushは行わない
 - pushed の報告は、git -C <worktree> ls-remote origin refs/heads/<ブランチ名> の先端が、指示ファイルに書いてあるハッシュと同じかだけを見る
 - pr-created の報告は、次のものを見る
   - git -C <worktree> ls-remote origin refs/heads/<ブランチ名> の先端が、指示ファイルに書いてあるハッシュと同じか

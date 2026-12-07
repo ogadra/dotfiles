@@ -161,6 +161,7 @@ in
         ./patches/copy-mode-emacs.patch
         ./patches/shell-tab-activity.patch
         ./patches/single-client-sound.patch
+        ./patches/prompt-input.patch
       ];
     });
     settings = {
@@ -327,8 +328,8 @@ in
       set -q HERDR_TAB_ID; and ${../../modules/llm-agent/scripts/herdr-name-tab.sh} --release
     end
 
-    # Every wezterm OS window attaches to herdr's default session, and each client views its own space and tab; skip inside herdr, Claude Code, and SSH (the remote herdr would nest inside the local pane)
-    if not set -q HERDR_ENV; and not set -q CLAUDECODE; and not set -q SSH_CONNECTION
+    # Every wezterm OS window attaches to herdr's default session, and each client views its own space and tab; wezterm resets TERM_PROGRAM for its shells while HERDR_ENV can leak in from whatever launched wezterm, and SSH is skipped because the remote herdr would nest inside the local pane
+    if test "$TERM_PROGRAM" = WezTerm; and not set -q SSH_CONNECTION
       exec ${sessionExec} default
     end
   '';

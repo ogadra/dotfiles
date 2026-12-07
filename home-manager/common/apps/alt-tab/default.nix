@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
   # The nixpkgs build is ad-hoc signed, so its cdhash shifts on every rebuild and TCC grants like screen recording lapse with it; the official build is notarized and identified by TeamIdentifier, so the grants stick
-  version = "11.4.3";
+  version = "11.10.2";
   zipUrl = "https://github.com/lwouis/alt-tab-macos/releases/download/v${version}/AltTab-${version}.zip";
-  zipSha256 = "f6471d3cfc3ca70986ab55fe2dd334da5ad629d517eaf8eb3449fc0e7123eddd";
+  zipSha256 = "5a2a821a83be1092df0f63d2403359ef2f7d52ad39cec36d930e4c7554cc045b";
 in
 {
   targets.darwin.defaults."com.lwouis.alt-tab-macos" = {
@@ -122,7 +122,7 @@ in
       /bin/cp -R "$_dir/AltTab.app" /Applications/
       /usr/bin/xattr -dr com.apple.quarantine /Applications/AltTab.app
       rm -rf "$_zip" "$_dir"
-      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/AltTab.app
+      [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/AltTab.app
       /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
       printf '%s\n' "${version}" > "$_stamp"
     fi

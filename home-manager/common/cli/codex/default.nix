@@ -54,11 +54,19 @@ let
     ${pkgs.bash}/bin/bash ${shared + "/scripts/rtk-hook.sh"} \
       | ${pkgs.jq}/bin/jq -c 'if .hookSpecificOutput.updatedInput then .hookSpecificOutput.permissionDecision = "allow" else . end'
   '';
+  block-herdr-workspace-hook = pkgs.writeShellScript "codex-block-herdr-workspace-hook" ''
+    ${pkgs.jq}/bin/jq -r '.tool_input.command // ""' \
+      | ${pkgs.bash}/bin/bash ${shared + "/scripts/block-herdr-workspace.sh"}
+  '';
   hooksJson = builtins.toJSON {
     hooks.PreToolUse = [
       {
         matcher = "Bash";
         hooks = [
+          {
+            type = "command";
+            command = "${block-herdr-workspace-hook}";
+          }
           {
             type = "command";
             command = "${rtk-hook}";

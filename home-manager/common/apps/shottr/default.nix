@@ -21,7 +21,7 @@ in
       /usr/bin/xattr -dr com.apple.quarantine /Applications/Shottr.app
       /usr/bin/hdiutil detach "$_mnt" -quiet
       rm -f "$_dmg"
-      [ "$_running" = 1 ] && /usr/bin/open -a /Applications/Shottr.app
+      [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/Shottr.app
       /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
       printf '%s\n' "${version}" > "$_stamp"
     fi

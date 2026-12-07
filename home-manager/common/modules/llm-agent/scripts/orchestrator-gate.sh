@@ -11,19 +11,19 @@ EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // ""')
 SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
 [ -n "$SESSION_ID" ] || exit 0
 
-flag_dir="${XDG_RUNTIME_DIR:-/tmp}/claude-orchestrator"
-flag="$flag_dir/${SESSION_ID//[^[:alnum:]-]/_}"
+flag=$("$SCRIPT_DIR/orchestrator-flag.sh" "$SESSION_ID")
+flag_dir=$(dirname "$flag")
 
 deny() {
   # shellcheck disable=SC2016
-  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `herdr tab create` + `herdr agent start` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
+  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `~/.claude/scripts/orchestrator-lane.sh` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
   exit 2
 }
 
 is_lane_history_move() {
   local id='[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
-  local projects="~/\\.claude/projects/[A-Za-z0-9-]+/"
-  local lanes="~/\\.claude/orchestrator-lanes/"
+  local projects="[~]/\\.claude/projects/[A-Za-z0-9-]+/"
+  local lanes="[~]/\\.claude/orchestrator-lanes/"
   local archive="^mv ${projects}${id}\\.jsonl ${lanes}\$"
   local restore="^mv ${lanes}${id}\\.jsonl ${projects}\$"
   [[ "$1" =~ $archive || "$1" =~ $restore ]]
@@ -74,9 +74,9 @@ case "$TOOL" in
       esac
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | "uuidgen" | "mkdir -p ~/.claude/orchestrator-lanes") ;;
+        "herdr "* | "jq "* | [~]"/.claude/scripts/orchestrator-lane.sh "* | [~]"/.claude/scripts/review-lanes.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
         "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
-        *) deny "only herdr, jq, uuidgen and lane transcript moves run here." ;;
+        *) deny "only herdr, jq, lane launchers and lane transcript moves run here." ;;
       esac
     done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
     ;;
