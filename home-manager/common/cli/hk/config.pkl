@@ -1,0 +1,31 @@
+amends "@configPkl@"
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["llm-agent-commit-msg"] {
+        profiles = List("llm-agent")
+        exclusive = true
+        check = #"@bash@ @commitMsg@ "$COMMIT_MSG_FILE""#
+        env {
+          ["COMMIT_MSG_FILE"] = "{{commit_msg_file}}"
+        }
+      }
+    }
+  }
+  ["pre-commit"] {
+    steps {
+      ["gitleaks"] {
+        check = "@gitleaks@ protect --staged --redact --no-banner"
+      }
+    }
+  }
+  ["pre-push"] {
+    steps {
+      ["signature"] {
+        check = "@bash@ @checkSignatures@"
+        stdin = "{{hook_stdin}}"
+      }
+    }
+  }
+}

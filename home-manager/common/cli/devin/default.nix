@@ -25,7 +25,8 @@ let
         --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.config/devin/config/.gitconfig}"' \
         --set-default GIT_CONFIG_SYSTEM /dev/null \
         --set-default DEVIN_PERMISSION_MODE ${if isucon then "dangerous" else "smart"} \
-        --set CO_AUTHOR "Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>"
+        --set CO_AUTHOR "Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>" \
+        ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
     '';
   };
 
@@ -48,8 +49,7 @@ in
   home.packages = [ devin-cli ];
 
   home.file = {
-    ".config/devin/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".config/devin/config/.gitconfig".source = shared + "/.gitconfig";
     ".config/devin/AGENTS.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;
