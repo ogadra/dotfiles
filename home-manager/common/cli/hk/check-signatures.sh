@@ -9,5 +9,5 @@ while read -r _ LOCAL_SHA _ _; do
     printf 'Rejected: these commits lack a good signature (%%G? is not G):\n%s\n' "$UNSIGNED" >&2
     STATUS=1
   fi
-done <<< "$HOOK_STDIN"
+done
 exit "$STATUS"

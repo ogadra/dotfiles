@@ -24,9 +24,7 @@ hooks {
     steps {
       ["signature"] {
         check = "@bash@ @checkSignatures@"
-        env {
-          ["HOOK_STDIN"] = "{{hook_stdin}}"
-        }
+        stdin = "{{hook_stdin}}"
       }
     }
   }
