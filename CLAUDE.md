@@ -40,18 +40,6 @@ Nix Flakes + Home Managerで管理するdotfiles。これらのマシンで使�
 | 新しいGUIアプリ | `home-manager/common/apps/<category>/<appname>/` |
 | Linux固有の設定 | `home-manager/nixos/` |
 
-## 常駐アプリの自動起動
-
-メニューバーやバックグラウンドで動き続けるアプリを入れるときは、ログイン時に起動するよう設定する。
-
-- アプリにログイン時に起動する設定があるとき
-    - その設定を有効にし、ログイン項目の登録はアプリに任せる
-    - 例: `home-manager/common/apps/asyar` の `settings.general.startAtLogin`
-- その設定がないとき
-    - `launchd.agents` で起動する
-- アプリ自身の登録と `launchd.agents` を両方使わない
-    - アプリが2回起動する
-
 ## Nixスクリプト
 
 - `echo` を書いてよい場面
