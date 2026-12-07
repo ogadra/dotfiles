@@ -66,6 +66,15 @@
       "datasourceTemplate": "custom.raycast",
       "depNameTemplate": "raycast",
       "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the hk version that hk.pkl amends, following nixpkgs-unstable so it never runs ahead of the installed hk",
+      "managerFilePatterns": ["hk.pkl"],
+      "matchStrings": ["releases/download/v(?<currentValue>[^/]+)/hk@[^#]+#"],
+      "autoReplaceStringTemplate": "releases/download/v{{{newValue}}}/hk@{{{newValue}}}#",
+      "datasourceTemplate": "repology",
+      "depNameTemplate": "nix_unstable/hk"
     }
   ],
   "customDatasources": {
