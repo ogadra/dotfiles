@@ -13,6 +13,16 @@ let
     builtins.toFile "SKILL.md" (
       lib.replaceStrings [ noPrPointer ] [ "" ] (builtins.head orchestratorParts)
     );
+  readableWriting =
+    lib.listToAttrs (
+      map (
+        file:
+        lib.nameValuePair "readable-writing/${lib.removePrefix "./" (lib.path.removePrefix ./skills/readable-writing file)}" file
+      ) (lib.filesystem.listFilesRecursive ./skills/readable-writing)
+    )
+    // {
+      "readable-writing/scripts/detect-lang.pl" = ./scripts/detect-lang.pl;
+    };
 in
 {
   "absolute-rules/SKILL.md" = ./skills/absolute-rules/SKILL.md;
@@ -32,6 +42,6 @@ in
   "review/policies/security.md" = ./skills/review/policies/security.md;
   "review/policies/stop-slop.md" = ./skills/review/policies/stop-slop.md;
   "review/policies/testing.md" = ./skills/review/policies/testing.md;
-  "readable-writing" = ./skills/readable-writing;
   "terraform/SKILL.md" = ./skills/terraform/SKILL.md;
 }
+// lib.optionalAttrs (!isucon) readableWriting
