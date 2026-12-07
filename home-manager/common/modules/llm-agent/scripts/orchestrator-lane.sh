@@ -10,6 +10,7 @@ label=$1
 repo=$2
 instruction=$3
 session_id=${4:-$(uuidgen)}
+parent_pane=${HERDR_PANE_ID:?run this from the parent lane's herdr pane}
 
 workspace_name=$(basename "$repo")
 workspace_id=$(herdr workspace list | jq -r --arg name "$workspace_name" 'first(.result.workspaces[] | select(.label == $name) | .workspace_id) // empty')
@@ -30,5 +31,5 @@ history="$HOME/.claude/projects/${repo//[^[:alnum:]]/-}/$session_id.jsonl"
 if [ -f "$history" ]; then
   herdr agent start "$label" --kind claude --pane "$pane_id" -- --resume "$session_id" >/dev/null
 else
-  herdr agent start "$label" --kind claude --pane "$pane_id" -- --session-id "$session_id" -n "orch-$label" "$instruction を読んで従ってください" >/dev/null
+  herdr agent start "$label" --kind claude --pane "$pane_id" -- --session-id "$session_id" -n "orch-$label" "親レーン($parent_pane)からの指示です。$instruction を読んで従ってください" >/dev/null
 fi
