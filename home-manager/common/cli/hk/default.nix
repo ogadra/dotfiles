@@ -4,6 +4,11 @@ let
   bash = "${pkgs.bash}/bin/bash";
   configPkl = "package://github.com/jdx/hk/releases/download/v${pkgs.hk.version}/hk@${pkgs.hk.version}#/Config.pkl";
 
+  runHook = pkgs.replaceVars ./run-hook.sh {
+    inherit hk;
+    emptyConfig = pkgs.replaceVars ./empty.pkl { inherit configPkl; };
+  };
+
   events = [
     "commit-msg"
     "pre-commit"
@@ -17,7 +22,7 @@ in
     map (
       event:
       lib.nameValuePair "hk-${event}" {
-        command = "${hk} run ${event} --from-hook" + lib.optionalString (event == "pre-commit") " --staged";
+        command = "${bash} ${runHook} ${event}" + lib.optionalString (event == "pre-commit") " --staged";
         inherit event;
       }
     ) events
