@@ -18,6 +18,7 @@ let
     application.pathManagementStrategy = "manual";
     application.telemetry.enabled = false;
     application.updater.enabled = false;
+    virtualMachine.memoryInGB = 28;
   };
 in
 {
@@ -58,7 +59,10 @@ in
     fi
 
     if [ -f "${settingsFile}" ]; then
-      ${nixLib.mergeJson settingsFile { application.startInBackground = true; }}
+      ${nixLib.mergeJson settingsFile {
+        application.startInBackground = true;
+        virtualMachine.memoryInGB = 28;
+      }}
     fi
   '';
 }
