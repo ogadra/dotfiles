@@ -8,14 +8,10 @@ let
     "commit-msg"
     "pre-commit"
     "pre-push"
-    "prepare-commit-msg"
   ];
 in
 {
-  home.packages = [
-    pkgs.hk
-    pkgs.lefthook
-  ];
+  home.packages = [ pkgs.hk ];
 
   programs.git.settings.hook = lib.listToAttrs (
     map (
@@ -32,10 +28,5 @@ in
     checkSignatures = ./check-signatures.sh;
     commitMsg = ../../modules/llm-agent/hooks/commit-msg;
     gitleaks = "${pkgs.gitleaks}/bin/gitleaks";
-  };
-
-  xdg.configFile."hk.pkl".source = pkgs.replaceVars ./fallback.pkl {
-    inherit bash configPkl;
-    lefthookRun = ./lefthook-run.sh;
   };
 }
