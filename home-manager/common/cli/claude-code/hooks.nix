@@ -119,8 +119,12 @@ in
     ".claude/scripts/unverified-gate.sh" = mkScript (shared + "/scripts/unverified-gate.sh");
     ".claude/scripts/orchestrator-gate.sh" = mkScript (shared + "/scripts/orchestrator-gate.sh");
     ".claude/scripts/orchestrator-lane.sh" = mkScript (shared + "/scripts/orchestrator-lane.sh");
+    ".claude/scripts/review-lanes.sh" = mkScript (shared + "/scripts/review-lanes.sh");
     ".claude/scripts/orchestrator-flag.sh" = mkScript (shared + "/scripts/orchestrator-flag.sh");
     ".claude/scripts/subagent-gate.sh" = mkScript (shared + "/scripts/subagent-gate.sh");
+    ".claude/scripts/block-herdr-workspace.sh" = mkScript (
+      shared + "/scripts/block-herdr-workspace.sh"
+    );
     ".claude/scripts/statusline.sh" = mkScript ./scripts/statusline.sh;
     ".claude/scripts/git/check.sh" = mkScript (shared + "/scripts/git/check.sh");
     ".claude/scripts/git/block-default-commit.sh" = mkScript (
