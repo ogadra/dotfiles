@@ -17,8 +17,8 @@ if [[ "$repo" != /* ]] || [ ! -d "$repo" ] || [ ! -r "$context" ]; then
   exit 2
 fi
 
-if [ ! -x "$lane_script" ]; then
-  printf 'lane launcher is not executable: %s\n' "$lane_script" >&2
+if [ ! -r "$lane_script" ]; then
+  printf 'lane launcher is not readable: %s\n' "$lane_script" >&2
   exit 1
 fi
 
@@ -41,6 +41,6 @@ for perspective in "${perspectives[@]}"; do
     cat "$context"
     printf '\n\n# 出力ルール\n- 良い点や要約は書かない。指摘のみ。\n- 指摘がなければ空の配列 `[]` だけを返す。\n- 各指摘はJSONで `severity`, `file`, `line`, `category`, `problem`, `fix` を返し、severityは `REJECT` または `Warning` とする。\n- ファイルと行番号はdiffに実在する箇所を示す。\n- 推測せず、diffの実コードで確認できた事実だけを指摘する。\n- 担当観点外の問題は指摘しない。\n- 3件以上の同種指摘は代表1件にまとめて他該当行を列挙する。\n'
   } > "$instruction"
-  lane=$("$lane_script" "review-$perspective" "$repo" "$instruction")
+  lane=$(bash "$lane_script" "review-$perspective" "$repo" "$instruction")
   printf '%s\n' "$lane" | jq -c --arg perspective "$perspective" '. + {perspective: $perspective}'
 done
