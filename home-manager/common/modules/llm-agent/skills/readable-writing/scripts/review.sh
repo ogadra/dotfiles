@@ -30,21 +30,7 @@ log="$log_dir/findings.tsv"
 seen="$log_dir/seen/$(printf '%s' "$target" | sha1sum | cut -c1-16).tsv"
 
 # A document that mixes Japanese and English gets both rule sets
-lang_dirs=$(nix run nixpkgs#perl -- -CSD -ne '
-    if (/\p{Hiragana}|\p{Katakana}|\p{Han}/) {
-        $ja++;
-    } elsif (/[A-Za-z]+(?:\s+[A-Za-z]+){3,}/) {
-        $en++;
-    }
-    END {
-        unless ($ja + $en) {
-            print STDERR "review.sh: no Japanese or English prose to classify\n";
-            exit 1;
-        }
-        my $min = $ja < $en ? $ja : $en;
-        print( $min / ($ja + $en) >= 0.05 ? "ja en" : $ja >= $en ? "ja" : "en" );
-    }
-' "$target")
+lang_dirs=$(nix run nixpkgs#perl -- "$skill_dir/scripts/detect-lang.pl" "$target")
 
 # name|file|what it looks at
 perspectives='立場|stance|書き手が引き受ける範囲

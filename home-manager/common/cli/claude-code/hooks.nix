@@ -29,6 +29,10 @@ in
             type = "command";
             command = "bash $HOME/.claude/scripts/unverified-gate.sh";
           }
+          {
+            type = "command";
+            command = "bash $HOME/.claude/scripts/japanese-gate.sh";
+          }
         ];
       }
     ];
@@ -114,6 +118,10 @@ in
     ".claude/scripts/herdr-name-tab.sh".source = shared + "/scripts/herdr-name-tab.sh";
     ".claude/scripts/ask-gate.sh".source = shared + "/scripts/ask-gate.sh";
     ".claude/scripts/unverified-gate.sh".source = shared + "/scripts/unverified-gate.sh";
+    ".claude/scripts/japanese-gate.sh".source = shared + "/scripts/japanese-gate.sh";
+    ".claude/scripts/detect-lang".source = pkgs.writers.writePerl "detect-lang" { } (
+      builtins.readFile (shared + "/scripts/detect-lang.pl")
+    );
     ".claude/scripts/orchestrator-gate.sh".source = shared + "/scripts/orchestrator-gate.sh";
     ".claude/scripts/orchestrator-lane.sh".source = shared + "/scripts/orchestrator-lane.sh";
     ".claude/scripts/review-lanes.sh".source = shared + "/scripts/review-lanes.sh";
