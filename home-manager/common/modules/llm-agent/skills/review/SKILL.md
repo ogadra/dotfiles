@@ -1,7 +1,7 @@
 ---
 name: review
 description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel using herdr lanes, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`.
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(~/.claude/scripts/review-lanes.sh:*), Bash(herdr:*), Read, Edit, Write, Glob, Grep
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(bash ~/.claude/scripts/review-lanes.sh:*), Bash(herdr:*), Read, Edit, Write, Glob, Grep
 ---
 
 # Review
@@ -50,7 +50,7 @@ diffは大きくても全部をレビュー対象にする。
 PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで7つのherdrレーンを起動する。
 
 ```bash
-~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
+bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
 ```
 
 コンテキストファイルにはPRタイトル、PR本文、完全なdiffを記載する。ブランチのレビューでは、タイトルにブランチ名、本文にコミットメッセージの一覧を使う。出力されたJSONからpane IDを控え、すべてのレーンから結果を受け取ったら `herdr tab close <pane_id>` で閉じる。

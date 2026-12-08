@@ -27,7 +27,7 @@ class AskGateTest(unittest.TestCase):
         self, script: Path, args: list[str], stdin: str
     ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [str(script), *args],
+            ["bash", str(script), *args],
             input=stdin,
             env=self.env(),
             capture_output=True,

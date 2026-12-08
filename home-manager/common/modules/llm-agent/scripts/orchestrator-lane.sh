@@ -10,7 +10,7 @@ label=$1
 repo=$2
 instruction=$3
 session_id=${4:-$(uuidgen)}
-parent_pane=${HERDR_PANE_ID:?run this from the parent lane's herdr pane}
+parent_pane=${HERDR_PANE_ID:?run this from the herdr pane of the parent lane}
 
 workspace_name=$(basename "$repo")
 workspace_id=$(herdr workspace list | jq -r --arg name "$workspace_name" 'first(.result.workspaces[] | select(.label == $name) | .workspace_id) // empty')

@@ -18,7 +18,7 @@ deny() {
 }
 
 # The text only fills an input box and the user decides whether to run it, so the guards skip it
-if OUT=$(printf '%s' "$CMD" | "$SCRIPT_DIR/send-text.sh"); then
+if OUT=$(printf '%s' "$CMD" | bash "$SCRIPT_DIR/send-text.sh"); then
   PANE=${OUT%%$'\n'*}
   TEXT=${OUT#*$'\n'}
   HAS_SUDO=0
@@ -27,7 +27,7 @@ if OUT=$(printf '%s' "$CMD" | "$SCRIPT_DIR/send-text.sh"); then
       cd|"cd "*) deny "cd is not allowed in herdr pane send-text. Pass the directory with an option such as git -C <dir> or an absolute path, or open a tab with herdr tab create --cwd <dir> for a sudo command." ;;
       sudo|"sudo "*) HAS_SUDO=1 ;;
     esac
-  done < <(printf '%s' "$TEXT" | NORMALIZE_KEEP_GIT=1 "$SCRIPT_DIR/normalize.sh")
+  done < <(printf '%s' "$TEXT" | NORMALIZE_KEEP_GIT=1 bash "$SCRIPT_DIR/normalize.sh")
   if [ "$PANE" != "${HERDR_PANE_ID:-}" ]; then
     [ "$HAS_SUDO" = 1 ] || deny "only commands with sudo go to another tab. Send other commands to your own pane (${HERDR_PANE_ID:-herdr pane current}) as '! <command>'."
     exit 0
@@ -39,7 +39,7 @@ if OUT=$(printf '%s' "$CMD" | "$SCRIPT_DIR/send-text.sh"); then
   exit 0
 fi
 
-SEGMENTS=$(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
+SEGMENTS=$(printf '%s' "$CMD" | bash "$SCRIPT_DIR/normalize.sh")
 
 # normalize.sh splits quoted multi-line arguments apart, so guards that read such an argument need the command as written
 export AGENT_RAW_COMMAND="$CMD"
@@ -60,7 +60,7 @@ done <<< "$SEGMENTS"
 # Run whichever guards the profile deployed; nullglob drops an unmatched glob
 shopt -s nullglob
 for check in "$SCRIPT_DIR"/block-*.sh "$SCRIPT_DIR/git/check.sh" "$SCRIPT_DIR/gh/check.sh"; do
-  printf '%s\n' "$SEGMENTS" | "$check"
+  printf '%s\n' "$SEGMENTS" | bash "$check"
   rc=$?
   [ "$rc" -ne 0 ] && exit "$rc"
 done
