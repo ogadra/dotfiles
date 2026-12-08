@@ -11,12 +11,12 @@ EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // ""')
 SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
 [ -n "$SESSION_ID" ] || exit 0
 
-flag=$("$SCRIPT_DIR/orchestrator-flag.sh" "$SESSION_ID")
+flag=$(bash "$SCRIPT_DIR/orchestrator-flag.sh" "$SESSION_ID")
 flag_dir=$(dirname "$flag")
 
 deny() {
   # shellcheck disable=SC2016
-  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `~/.claude/scripts/orchestrator-lane.sh` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
+  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `bash ~/.claude/scripts/orchestrator-lane.sh` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
   exit 2
 }
 
@@ -60,7 +60,7 @@ case "$TOOL" in
   Bash)
     CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""')
     # The text is typed into an input box for the user to run, so it is not work the parent does inline
-    printf '%s' "$CMD" | "$SCRIPT_DIR/send-text.sh" >/dev/null && exit 0
+    printf '%s' "$CMD" | bash "$SCRIPT_DIR/send-text.sh" >/dev/null && exit 0
     while IFS= read -r SEG; do
       [ -n "$SEG" ] || continue
       # Instructions travel by SendMessage or as a file path in `herdr agent start` arguments, so no herdr command needs a substitution and any substitution could run work inline
@@ -74,11 +74,11 @@ case "$TOOL" in
       esac
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | [~]"/.claude/scripts/orchestrator-lane.sh "* | [~]"/.claude/scripts/review-lanes.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
+        "herdr "* | "jq "* | "bash "[~]"/.claude/scripts/orchestrator-lane.sh "* | "bash "[~]"/.claude/scripts/review-lanes.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
         "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
         *) deny "only herdr, jq, lane launchers and lane transcript moves run here." ;;
       esac
-    done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
+    done < <(printf '%s' "$CMD" | bash "$SCRIPT_DIR/normalize.sh")
     ;;
   # Instruction files live in a temporary directory, which keeps Write from editing the repository itself
   Write)

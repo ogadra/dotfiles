@@ -22,8 +22,8 @@ from graphql.language import (
 from tree_sitter import Language, Node, Parser
 
 WRAPPER = Path.home() / ".claude/scripts/gh/pr-body.sh"
-CREATE_USAGE = f"{WRAPPER} --title <title> --body-file <path> [gh pr create の引数]"
-EDIT_USAGE = f"{WRAPPER} --edit [--title <title>] [--body-file <path>] [gh pr edit の引数]"
+CREATE_USAGE = f"bash {WRAPPER} --title <title> --body-file <path> [gh pr create の引数]"
+EDIT_USAGE = f"bash {WRAPPER} --edit [--title <title>] [--body-file <path>] [gh pr edit の引数]"
 
 PULLS = re.compile(r"repos/[^/]+/[^/]+/pulls")
 PULL = re.compile(r"repos/[^/]+/[^/]+/pulls/\d+")

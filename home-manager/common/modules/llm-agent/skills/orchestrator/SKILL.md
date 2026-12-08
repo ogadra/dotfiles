@@ -28,7 +28,7 @@ disable-model-invocation: true
         - 「道具の使い分け」に挙げた操作
     - 引数
         - 展開済みの値を直書きする
-- `~/.claude/scripts/orchestrator-lane.sh`
+- `bash ~/.claude/scripts/orchestrator-lane.sh`
     - レーンを起動する
     - レーンを起動し直す
 - `mkdir -p ~/.claude/orchestrator-lanes`
@@ -160,7 +160,7 @@ herdrは次の操作に使う。
 ### 3. 作業レーンを立てる
 
 ```bash
-~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス>
+bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス>
 ```
 
 スクリプトは `{"session_id", "workspace_id", "pane_id"}` のJSONを1行出す。
@@ -191,7 +191,7 @@ herdrは次の操作に使う。
 2. 控えたセッションIDを4つ目の引数に足して、スクリプトを実行する
 
     ```bash
-    ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス> <セッションID>
+    bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの絶対パス> <指示ファイルの絶対パス> <セッションID>
     ```
 
 3. 出力の `pane_id` を控え直す

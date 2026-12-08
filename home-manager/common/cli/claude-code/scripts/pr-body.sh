@@ -8,8 +8,8 @@ REVIEW="$HOME/.claude/skills/readable-writing/scripts/review.sh"
 
 usage() {
   cat >&2 <<'EOF'
-usage: pr-body.sh --title <title> --body-file <path> [gh pr create args...]
-       pr-body.sh --edit [--title <title>] [--body-file <path>] [gh pr edit args...]
+usage: bash pr-body.sh --title <title> --body-file <path> [gh pr create args...]
+       bash pr-body.sh --edit [--title <title>] [--body-file <path>] [gh pr edit args...]
 EOF
   exit 2
 }
@@ -83,7 +83,7 @@ printf '%s\n' "$pass" > "$state"
 findings=$(mktemp)
 trap 'rm -f "$findings"' EXIT
 
-if ! "$REVIEW" "$body_file" > "$findings"; then
+if ! bash "$REVIEW" "$body_file" > "$findings"; then
   echo "pr-body.sh: readable-writingのレビューが実行できなかった。" >&2
   exit 1
 fi

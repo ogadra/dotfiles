@@ -325,7 +325,7 @@ in
 
     # The tab list prefers a tab's name over that title, so drop the summary an agent's hooks named the tab after once the command that ran the agent returns
     function __herdr_release_tab_name --on-event fish_postexec
-      set -q HERDR_TAB_ID; and ${../../modules/llm-agent/scripts/herdr-name-tab.sh} --release
+      set -q HERDR_TAB_ID; and bash ${../../modules/llm-agent/scripts/herdr-name-tab.sh} --release
     end
 
     # Every wezterm OS window attaches to herdr's default session, and each client views its own space and tab; wezterm resets TERM_PROGRAM for its shells while HERDR_ENV can leak in from whatever launched wezterm, and SSH is skipped because the remote herdr would nest inside the local pane
