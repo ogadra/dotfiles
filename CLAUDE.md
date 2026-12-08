@@ -46,14 +46,6 @@ Nix Flakes + Home Managerで管理するdotfiles。これらのマシンで使�
     - 別のコマンドへのパイプ
     - ファイル末尾への改行の追加
 
-## シェルスクリプト
-
-- 実行ビットを付けない
-    - `bash <path>` の形で実行する
-    - hookのcommandや、スクリプトから別のスクリプトを呼ぶ場所も同じ
-- `.github/scripts/check_exec_bit.sh` が、実行ビットの付いたファイルを検出する
-    - hkのpre-commitとCIのLintのworkflowの両方が実行する
-
 ## コードスタイル
 
 - 既存のコードに足すとき
