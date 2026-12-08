@@ -14,6 +14,30 @@ let
           ./patches/codex-status-line-used-limits.patch
         ];
       });
+  codex-config = pkgs.writeText "ogadra.config.toml" (builtins.readFile ./ogadra.config.toml);
+  codex-config-python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
+  merge-codex-config = pkgs.writeShellScript "merge-codex-config" ''
+    ${codex-config-python}/bin/python - ${codex-config} "$HOME/.codex/ogadra.config.toml" <<'PY'
+    import copy
+    import os
+    import sys
+    import tempfile
+    from pathlib import Path
+
+    import tomlkit
+
+    managed_path, config_path = map(Path, sys.argv[1:])
+    config = tomlkit.parse(managed_path.read_text())
+    if config_path.exists():
+        projects = tomlkit.parse(config_path.read_text()).get("projects")
+        if projects is not None:
+            config["projects"] = copy.deepcopy(projects)
+
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=config_path.parent, delete=False) as output:
+        output.write(tomlkit.dumps(config))
+    os.replace(output.name, config_path)
+    PY
+  '';
   codex-wrapper = pkgs.writeShellScriptBin "codex" ''
     set -euo pipefail
 
@@ -89,7 +113,6 @@ in
   home.packages = [ codex ];
 
   home.file = {
-    ".codex/ogadra.config.toml".source = ./ogadra.config.toml;
     ".codex/RTK.md".source = ../rtk/RTK.md;
     ".codex/hooks.json".text = hooksJson;
     ".codex/packages/standalone/current/codex".source = codex + "/bin/codex";
@@ -104,7 +127,12 @@ in
     };
   };
 
-  home.activation.enableCodexRemoteControl = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-    ${codex}/bin/codex app-server daemon enable-remote-control >/dev/null
-  '';
+  home.activation = {
+    writeCodexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+      ${merge-codex-config}
+    '';
+    enableCodexRemoteControl = lib.hm.dag.entryAfter [ "writeCodexConfig" ] ''
+      ${codex}/bin/codex app-server daemon enable-remote-control >/dev/null
+    '';
+  };
 }
