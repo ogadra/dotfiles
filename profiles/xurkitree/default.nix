@@ -48,6 +48,7 @@ let
 in
 {
   networking.hostName = "xurkitree";
+  nix.settings.cores = 20;
 
   system.activationScripts.nix-gc.text = ''
     ${config.nix.package}/bin/nix-collect-garbage --delete-older-than 7d
