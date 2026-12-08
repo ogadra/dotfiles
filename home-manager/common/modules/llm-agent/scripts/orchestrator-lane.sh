@@ -13,7 +13,8 @@ session_id=${4:-$(uuidgen)}
 parent_pane=${HERDR_PANE_ID:?run this from the herdr pane of the parent lane}
 
 workspace_name=$(basename "$repo")
-workspace_id=$(herdr workspace list | jq -r --arg name "$workspace_name" 'first(.result.workspaces[] | select(.label == $name) | .workspace_id) // empty')
+parent_workspace=$(herdr pane get "$parent_pane" | jq -r '.result.pane.workspace_id')
+workspace_id=$(herdr workspace list | jq -r --arg name "$workspace_name" --arg parent "$parent_workspace" '[.result.workspaces[] | select(.label == $name) | .workspace_id] | (map(select(. == $parent)) + .) | first // empty')
 
 if [ -n "$workspace_id" ]; then
   created=$(herdr tab create --workspace "$workspace_id" --cwd "$repo" --label "$label" --no-focus)
