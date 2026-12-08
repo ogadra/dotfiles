@@ -13,9 +13,6 @@ let
         patches = (old.patches or [ ]) ++ [
           ./patches/codex-status-line-used-limits.patch
         ];
-        preBuild = (old.preBuild or "") + ''
-          export NIX_BUILD_CORES="$(${pkgs.coreutils}/bin/nproc)"
-        '';
       });
   codex-config = pkgs.writeText "ogadra.config.toml" (builtins.readFile ./ogadra.config.toml);
   codex-config-python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);

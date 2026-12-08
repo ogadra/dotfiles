@@ -52,6 +52,7 @@ let
 in
 {
   networking.hostName = "bisharp";
+  nix.settings.cores = 16;
 
   system.activationScripts.nix-gc.text = ''
     ${config.nix.package}/bin/nix-collect-garbage --delete-older-than 3d
