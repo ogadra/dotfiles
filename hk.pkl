@@ -52,6 +52,10 @@ hooks {
         glob = "**/*.py"
         check = "uv run mypy"
       }
+      ["exec-bit"] {
+        glob = "**/*"
+        check = "bash .github/scripts/check_exec_bit.sh {{files}}"
+      }
       ["systems"] {
         glob = "**/*.nix"
         check = "uv run --locked python .github/scripts/check_systems.py {{files}}"
