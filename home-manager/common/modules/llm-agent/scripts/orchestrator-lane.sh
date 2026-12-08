@@ -2,7 +2,7 @@
 set -eu
 
 if [ $# -lt 3 ] || [ $# -gt 4 ]; then
-  echo "usage: $0 <label> <repo> <instruction-file> [<session-id>]" >&2
+  printf '使い方: %s <label> <repo> <指示ファイル> [<セッションID>]\n' "$0" >&2
   exit 2
 fi
 
@@ -10,7 +10,7 @@ label=$1
 repo=$2
 instruction=$3
 session_id=${4:-$(uuidgen)}
-parent_pane=${HERDR_PANE_ID:?run this from the herdr pane of the parent lane}
+parent_pane=${HERDR_PANE_ID:?親レーンのherdrのペインで実行する}
 
 workspace_name=$(basename "$repo")
 parent_workspace=$(herdr pane get "$parent_pane" | jq -r '.result.pane.workspace_id')
