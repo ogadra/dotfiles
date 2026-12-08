@@ -1,7 +1,7 @@
-Modified by ogadra: color a sidebar tab and space mauve while a prompt in it holds typed text that waits for Enter and it is otherwise idle or finished, read from the screen: Claude Code's input box between its two lowest rules, skipping its mode marker, faint placeholder, and inverse cursor, and for shells the cells OSC 133 marked as input left of the cursor, which skips fish's autosuggestion. Applied to herdr v0.9.5 (Apache-2.0).
+Modified by ogadra: color a sidebar tab, agent, and space mauve while a prompt in it holds typed text that waits for Enter and it is otherwise idle or finished, and rank a space's icon across its tabs and agents as red, mauve, teal, orange, then hollow; the text is read from the screen: Claude Code's input box between its two lowest rules, skipping its mode marker, faint placeholder, and inverse cursor, and for shells the cells OSC 133 marked as input left of the cursor, which skips fish's autosuggestion. Applied to herdr v0.9.5 (Apache-2.0).
 
 diff --git a/crates/ghostty-vt/src/lib.rs b/crates/ghostty-vt/src/lib.rs
-index 4bf3675..7f9fa5d 100644
+index 4bf36754..7f9fa5de 100644
 --- a/crates/ghostty-vt/src/lib.rs
 +++ b/crates/ghostty-vt/src/lib.rs
 @@ -481,6 +481,14 @@ pub struct ScreenTextRow {
@@ -90,36 +90,172 @@ index 4bf3675..7f9fa5d 100644
  fn ghostty_screen_point(x: u16, y: u32) -> ffi::GhosttyPoint {
      ffi::GhosttyPoint {
          tag: ffi::GhosttyPointTag_GHOSTTY_POINT_TAG_SCREEN,
+diff --git a/src/client/shell/agent_sidebar.rs b/src/client/shell/agent_sidebar.rs
+index 03446acc..d5200555 100644
+--- a/src/client/shell/agent_sidebar.rs
++++ b/src/client/shell/agent_sidebar.rs
+@@ -16,6 +16,7 @@ pub(super) struct AgentRow {
+     pub(super) focused: bool,
+     pub(super) rows: Vec<Vec<crate::ui::ResolvedToken>>,
+     pub(super) space_color: Option<ratatui::style::Color>,
++    pub(super) input_pending: bool,
+ }
+ 
+ pub(super) fn ordered_agent_pane_ids(
+@@ -333,6 +334,7 @@ pub(super) fn agent_row(
+         focused: agent.focused,
+         rows,
+         space_color: space_color(snapshot, config, &agent.workspace_id),
++        input_pending: agent.input_pending,
+     })
+ }
+ 
+@@ -413,7 +415,13 @@ pub(super) fn render_agent_row(
+     } else {
+         Style::default().fg(palette.subtext0)
+     };
+-    let status_style = Style::default().fg(status_color(row.status, palette));
++    let (icon, icon_color) = super::sidebar_tabs::input_pending_icon(
++        status_icon(row.status, config.status_indicators),
++        row.status,
++        row.input_pending,
++        config,
++    );
++    let status_style = Style::default().fg(icon_color);
+     let secondary = if row.focused {
+         Style::default()
+             .fg(palette.overlay0)
+@@ -421,10 +429,7 @@ pub(super) fn render_agent_row(
+     } else {
+         Style::default().fg(palette.overlay0)
+     };
+-    let icon = (
+-        status_icon(row.status, config.status_indicators),
+-        Style::default().fg(status_color(row.status, palette)),
+-    );
++    let icon = (icon, status_style);
+     let rows = if row.rows.is_empty() {
+         vec![vec![crate::ui::ResolvedToken {
+             kind: crate::ui::ResolvedTokenKind::StateIcon,
+diff --git a/src/client/shell/endpoint_agent_state.rs b/src/client/shell/endpoint_agent_state.rs
+index 1ebcd35d..123627d7 100644
+--- a/src/client/shell/endpoint_agent_state.rs
++++ b/src/client/shell/endpoint_agent_state.rs
+@@ -223,7 +223,9 @@ mod tests {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: true,
++            input_pending: false,
+         }
++        input_pending: false,
+     }
+ 
+     fn snapshot(status: AgentStatus, sequence: u64, revision: u64) -> ClientShellSnapshot {
+diff --git a/src/client/shell/endpoint_agents.rs b/src/client/shell/endpoint_agents.rs
+index b56b41fa..218281a5 100644
+--- a/src/client/shell/endpoint_agents.rs
++++ b/src/client/shell/endpoint_agents.rs
+@@ -16,20 +16,23 @@ pub(super) fn render_collapsed(
+             buffer.set_style(rect, Style::default().bg(config.palette.active_row_bg));
+         }
+         let initial = row.machine_label.chars().next().unwrap_or('?');
++        let (icon, color) = super::sidebar_tabs::input_pending_icon(
++            status_icon(row.agent.status, config.status_indicators),
++            row.agent.status,
++            row.agent.input_pending,
++            config,
++        );
+         put_text(
+             buffer,
+             rect.x,
+             rect.y,
+             rect.width,
+-            &format!(
+-                "{initial}{}",
+-                status_icon(row.agent.status, config.status_indicators)
+-            ),
++            &format!("{initial}{icon}"),
+             Style::default()
+                 .fg(if row.stale {
+                     config.palette.overlay0
+                 } else {
+-                    status_color(row.agent.status, &config.palette)
++                    color
+                 })
+                 .add_modifier(if row.stale {
+                     Modifier::DIM
+diff --git a/src/client/shell/notifications.rs b/src/client/shell/notifications.rs
+index b8437ea7..55d91b5f 100644
+--- a/src/client/shell/notifications.rs
++++ b/src/client/shell/notifications.rs
+@@ -306,6 +306,7 @@ mod tests {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: true,
++            input_pending: false,
+         });
+         state.set_snapshot(Box::new(snapshot));
+ 
+@@ -352,6 +353,7 @@ mod tests {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: false,
++            input_pending: false,
+         });
+         state.set_snapshot(Box::new(snapshot.clone()));
+         let now = std::time::Instant::now();
 diff --git a/src/client/shell/sidebar.rs b/src/client/shell/sidebar.rs
-index aabd956..18c68b8 100644
+index aabd956e..687b8e40 100644
 --- a/src/client/shell/sidebar.rs
 +++ b/src/client/shell/sidebar.rs
-@@ -691,14 +691,18 @@ pub(in crate::client::shell) fn space_status_icon(
+@@ -691,14 +691,29 @@ pub(in crate::client::shell) fn space_status_icon(
      status: crate::api::schema::AgentStatus,
      config: &ClientShellConfig,
  ) -> (&'static str, ratatui::style::Color) {
 -    let activity = snapshot
-+    let tabs: Vec<_> = snapshot
-         .tabs
-         .iter()
-         .filter(|tab| tab.workspace_id == workspace_id)
-+        .collect();
-+    let activity = tabs
-+        .iter()
-         .map(|tab| tab.activity)
-         .max_by_key(|activity| activity.priority())
-         .unwrap_or_default();
+-        .tabs
+-        .iter()
+-        .filter(|tab| tab.workspace_id == workspace_id)
+-        .map(|tab| tab.activity)
+-        .max_by_key(|activity| activity.priority())
+-        .unwrap_or_default();
 -    super::sidebar_tabs::status_or_activity_icon(status, activity, config)
-+    let input_pending = tabs.iter().any(|tab| tab.input_pending);
-+    super::sidebar_tabs::status_or_activity_icon(status, activity, input_pending, config)
++    let palette = &config.palette;
++    let rank = |color: ratatui::style::Color| {
++        [palette.yellow, palette.teal, palette.mauve, palette.red]
++            .iter()
++            .position(|candidate| *candidate == color)
++            .map_or(0, |position| position + 1)
++    };
++    let agent_icon = (status != crate::api::schema::AgentStatus::Unknown).then(|| {
++        super::sidebar_tabs::status_or_activity_icon(status, Default::default(), false, config)
++    });
++    agent_icon
++        .into_iter()
++        .chain(
++            snapshot
++                .tabs
++                .iter()
++                .filter(|tab| tab.workspace_id == workspace_id)
++                .map(|tab| super::sidebar_tabs::tab_status_icon(tab, config)),
++        )
++        .reduce(|best, icon| if rank(icon.1) > rank(best.1) { icon } else { best })
++        .unwrap_or_else(|| {
++            super::sidebar_tabs::status_or_activity_icon(status, Default::default(), false, config)
++        })
  }
  
  pub(in crate::client::shell) fn displayed_workspace_status(
 diff --git a/src/client/shell/sidebar_tabs.rs b/src/client/shell/sidebar_tabs.rs
-index f7942ef..4c50736 100644
+index f7942ef8..6269ecab 100644
 --- a/src/client/shell/sidebar_tabs.rs
 +++ b/src/client/shell/sidebar_tabs.rs
-@@ -228,30 +228,37 @@ fn tab_status_icon(
+@@ -224,33 +224,51 @@ fn render_tab_row(
+     }
+ }
+ 
+-fn tab_status_icon(
++pub(super) fn tab_status_icon(
      tab: &ClientShellTab,
      config: &ClientShellConfig,
  ) -> (&'static str, ratatui::style::Color) {
@@ -155,8 +291,18 @@ index f7942ef..4c50736 100644
 +            ClientShellTabActivity::Unread => ("■", AgentStatus::Done),
 +            ClientShellTabActivity::Idle => ("□", AgentStatus::Idle),
 +        }
-+    };
--    };
+     };
++    input_pending_icon(icon, status, input_pending, config)
++}
++
++pub(super) fn input_pending_icon(
++    icon: &'static str,
++    status: crate::api::schema::AgentStatus,
++    input_pending: bool,
++    config: &ClientShellConfig,
++) -> (&'static str, ratatui::style::Color) {
++    use crate::api::schema::AgentStatus;
++
 +    if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
 +        let icon = match icon {
 +            "○" => "●",
@@ -168,9 +314,92 @@ index f7942ef..4c50736 100644
      (icon, status_color(status, &config.palette))
  }
  
- fn focused_workspace_tabs(snapshot: &ClientShellSnapshot) -> impl Iterator<Item = &ClientShellTab> {
+diff --git a/src/client/shell/tests/agents_worktrees_notifications.rs b/src/client/shell/tests/agents_worktrees_notifications.rs
+index df09f464..6fa34191 100644
+--- a/src/client/shell/tests/agents_worktrees_notifications.rs
++++ b/src/client/shell/tests/agents_worktrees_notifications.rs
+@@ -582,6 +582,7 @@ fn pane_cycle_last_and_agent_actions_resolve_to_stable_pane_ids() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: true,
++            input_pending: false,
+         },
+         ClientShellAgent {
+             pane_id: "pane_2".into(),
+@@ -598,6 +599,7 @@ fn pane_cycle_last_and_agent_actions_resolve_to_stable_pane_ids() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: false,
++            input_pending: false,
+         },
+     ];
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+@@ -672,6 +674,7 @@ fn agent_sidebar_honors_priority_symbols_tokens_and_stable_hits() {
+             state_labels: Vec::new(),
+             tokens: vec![("summary".into(), "review complete".into())],
+             focused: true,
++            input_pending: false,
+         },
+         ClientShellAgent {
+             pane_id: "pane_2".into(),
+@@ -688,6 +691,7 @@ fn agent_sidebar_honors_priority_symbols_tokens_and_stable_hits() {
+             state_labels: vec![("blocked".into(), "needs input".into())],
+             tokens: vec![("summary".into(), "waiting for Can".into())],
+             focused: false,
++            input_pending: false,
+         },
+     ];
+     let mut config = Config::default();
+@@ -811,6 +815,7 @@ fn muted_agent_sidebar_rows_do_not_stack_terminal_faint() {
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: true,
++        input_pending: false,
+     }];
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+     state.set_snapshot(Box::new(projected));
+@@ -878,6 +883,7 @@ fn active_agent_view_controls_sidebar_order_and_focus_indices() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: true,
++            input_pending: false,
+         },
+         ClientShellAgent {
+             pane_id: "pane_2".into(),
+@@ -894,6 +900,7 @@ fn active_agent_view_controls_sidebar_order_and_focus_indices() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: false,
++            input_pending: false,
+         },
+         ClientShellAgent {
+             pane_id: "pane_3".into(),
+@@ -910,6 +917,7 @@ fn active_agent_view_controls_sidebar_order_and_focus_indices() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: false,
++            input_pending: false,
+         },
+     ];
+     projected.agent_view_label = Some("review".into());
+@@ -984,6 +992,7 @@ fn agent_sort_toggle_is_client_local_and_persists_per_endpoint() {
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: true,
++        input_pending: false,
+     });
+     let config =
+         ClientShellConfig::from_config(&Config::default()).with_preferences_path(path.clone());
+@@ -1549,6 +1558,7 @@ fn semantic_notifications_use_client_policy_and_stable_navigation_targets() {
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: false,
++        input_pending: false,
+     });
+     state.set_snapshot(Box::new(projected));
+     state.set_pane_surface(surface());
 diff --git a/src/client/shell/tests/chrome_context.rs b/src/client/shell/tests/chrome_context.rs
-index 7e9f4e7..28df72f 100644
+index 7e9f4e7f..28df72f2 100644
 --- a/src/client/shell/tests/chrome_context.rs
 +++ b/src/client/shell/tests/chrome_context.rs
 @@ -16,6 +16,7 @@ fn tab_overflow_controls_scroll_the_client_owned_tab_bar() {
@@ -189,8 +418,34 @@ index 7e9f4e7..28df72f 100644
          })
          .collect();
      let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
+diff --git a/src/client/shell/tests/copy.rs b/src/client/shell/tests/copy.rs
+index ed0d2a35..4a509b53 100644
+--- a/src/client/shell/tests/copy.rs
++++ b/src/client/shell/tests/copy.rs
+@@ -1243,6 +1243,7 @@ fn navigator_searches_ancestor_context_and_keeps_split_agents_individually_actio
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: true,
++        input_pending: false,
+     };
+     let mut second_agent = first_agent.clone();
+     second_agent.pane_id = "pane_2".into();
+diff --git a/src/client/shell/tests/endpoints.rs b/src/client/shell/tests/endpoints.rs
+index c0a7e523..734de6fe 100644
+--- a/src/client/shell/tests/endpoints.rs
++++ b/src/client/shell/tests/endpoints.rs
+@@ -37,7 +37,9 @@ fn agent(
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: true,
++        input_pending: false,
+     }
++    input_pending: false,
+ }
+ 
+ fn current_workspace_view() -> crate::api::schema::AgentViewSetParams {
 diff --git a/src/client/shell/tests/keybindings_settings.rs b/src/client/shell/tests/keybindings_settings.rs
-index 28931d6..ec52ea9 100644
+index 28931d61..ec52ea94 100644
 --- a/src/client/shell/tests/keybindings_settings.rs
 +++ b/src/client/shell/tests/keybindings_settings.rs
 @@ -267,6 +267,7 @@ fn tab_bar_renders_endpoint_status_ellipses_and_clamps_to_useful_scroll() {
@@ -210,10 +465,18 @@ index 28931d6..ec52ea9 100644
      let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
      state.set_snapshot(Box::new(projected));
 diff --git a/src/client/shell/tests/mobile.rs b/src/client/shell/tests/mobile.rs
-index 455da54..00ed55e 100644
+index 455da546..68499935 100644
 --- a/src/client/shell/tests/mobile.rs
 +++ b/src/client/shell/tests/mobile.rs
-@@ -362,6 +362,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
+@@ -203,6 +203,7 @@ fn mobile_header_and_switcher_render_released_sections_and_stable_targets() {
+         state_labels: vec![("blocked".into(), "waiting".into())],
+         tokens: Vec::new(),
+         focused: true,
++        input_pending: false,
+     });
+     projected.workspaces[0].agent_status = AgentStatus::Blocked;
+     state.set_snapshot(Box::new(projected));
+@@ -362,6 +363,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
          path: None,
          ssh: false,
          activity: Default::default(),
@@ -221,7 +484,7 @@ index 455da54..00ed55e 100644
      });
      projected.workspaces.push(ClientShellWorkspace {
          workspace_id: "ws_2".into(),
-@@ -391,6 +392,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
+@@ -391,6 +393,7 @@ fn mobile_background_workspace_uses_its_own_active_tab_status() {
              path: None,
              ssh: false,
              activity: Default::default(),
@@ -230,7 +493,7 @@ index 455da54..00ed55e 100644
      }
      state.set_snapshot(Box::new(projected));
 diff --git a/src/client/shell/tests/mod.rs b/src/client/shell/tests/mod.rs
-index bf70b3a..f71556e 100644
+index bf70b3ad..f71556e2 100644
 --- a/src/client/shell/tests/mod.rs
 +++ b/src/client/shell/tests/mod.rs
 @@ -54,6 +54,7 @@ pub(super) fn snapshot() -> ClientShellSnapshot {
@@ -241,8 +504,20 @@ index bf70b3a..f71556e 100644
          }],
          panes: vec![ClientShellPane {
              pane_id: "pane_1".into(),
+diff --git a/src/client/shell/tests/popup_focus_projection.rs b/src/client/shell/tests/popup_focus_projection.rs
+index c9f02278..ba4ed3ed 100644
+--- a/src/client/shell/tests/popup_focus_projection.rs
++++ b/src/client/shell/tests/popup_focus_projection.rs
+@@ -952,6 +952,7 @@ fn sidebar_scrollbars_use_proportional_shared_geometry_and_drag() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: false,
++            input_pending: false,
+         });
+     }
+     let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
 diff --git a/src/client/shell/tests/sidebar_tabs.rs b/src/client/shell/tests/sidebar_tabs.rs
-index 76ded33..ce52362 100644
+index 76ded330..a23b288c 100644
 --- a/src/client/shell/tests/sidebar_tabs.rs
 +++ b/src/client/shell/tests/sidebar_tabs.rs
 @@ -21,6 +21,7 @@ fn sidebar_tabs_state(tab_count: usize, focused: usize) -> ClientShellState {
@@ -253,7 +528,88 @@ index 76ded33..ce52362 100644
          });
      }
      projected.focused_tab_id = Some(format!("tab_{focused}"));
-@@ -381,3 +382,61 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+@@ -186,6 +187,7 @@ fn space_colors_paint_each_space_and_its_agents() {
+         state_labels: Vec::new(),
+         tokens: Vec::new(),
+         focused: false,
++        input_pending: false,
+     }];
+     state.config.spaces.colors = vec!["#112233".into(), "#445566".into()];
+     let frame = state.compose(106, 30).expect("colored spaces");
+@@ -226,6 +228,7 @@ fn agents_take_the_rows_the_tab_list_never_needs() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: number == 1,
++            input_pending: false,
+         })
+         .collect();
+     state.compose(106, 40).expect("many agents");
+@@ -259,6 +262,7 @@ fn only_the_focused_agent_is_bold() {
+             state_labels: Vec::new(),
+             tokens: Vec::new(),
+             focused: index == 0,
++            input_pending: false,
+         })
+         .collect();
+     state.config.agents.rows = vec![vec![crate::config::AgentSidebarToken::Agent]];
+@@ -278,6 +282,56 @@ fn only_the_focused_agent_is_bold() {
+     assert!(!bold_at("other"));
+ }
+ 
++#[test]
++fn agents_whose_prompt_holds_typed_text_show_a_filled_mauve_icon_unless_busy() {
++    let mut state = sidebar_tabs_state(1, 1);
++    let snapshot = state.snapshot.as_mut().expect("snapshot");
++    snapshot.agents = [
++        ("idle", AgentStatus::Idle, true),
++        ("done", AgentStatus::Done, true),
++        ("busy", AgentStatus::Working, true),
++        ("empty", AgentStatus::Idle, false),
++    ]
++    .into_iter()
++    .enumerate()
++    .map(|(index, (name, status, input_pending))| ClientShellAgent {
++        pane_id: format!("pane_{index}"),
++        workspace_id: "ws_1".into(),
++        tab_id: "tab_1".into(),
++        name: Some(name.into()),
++        display_agent: None,
++        agent: None,
++        title: None,
++        terminal_title: None,
++        terminal_title_stripped: None,
++        agent_status: status,
++        state_change_seq: index as u64,
++        state_labels: Vec::new(),
++        tokens: Vec::new(),
++        focused: false,
++        input_pending,
++    })
++    .collect();
++    state.config.agents.rows = vec![vec![
++        crate::config::AgentSidebarToken::StateIcon,
++        crate::config::AgentSidebarToken::Agent,
++    ]];
++    let frame = state.compose(106, 30).expect("agents");
++    let buffer = frame.to_ratatui_buffer().expect("agents buffer");
++    let sidebar = state.layout(106, 30).sidebar;
++    let icon_cell = |name: &str| {
++        let (column, row) = cell_symbol_position(&frame, sidebar, name);
++        let cell = buffer.cell((column - 2, row)).expect("agent icon cell");
++        (cell.symbol().to_owned(), cell.fg)
++    };
++    let palette = &state.config.palette;
++
++    assert_eq!(icon_cell("idle"), ("●".to_owned(), palette.mauve));
++    assert_eq!(icon_cell("done").1, palette.mauve);
++    assert_eq!(icon_cell("busy").1, palette.yellow);
++    assert_eq!(icon_cell("empty").1, status_color(AgentStatus::Idle, palette));
++}
++
+ #[test]
+ fn tab_running_ssh_names_itself_in_red() {
+     let mut state = sidebar_tabs_state(3, 2);
+@@ -381,3 +435,74 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
      state.set_snapshot(Box::new(projected));
      assert_eq!(space_icon(&mut state), ("●".to_owned(), palette.teal));
  }
@@ -289,17 +645,15 @@ index 76ded33..ce52362 100644
 +}
 +
 +#[test]
-+fn a_space_with_a_tab_whose_prompt_holds_typed_text_shows_a_filled_mauve_icon_unless_busy() {
++fn a_space_shows_red_over_mauve_over_teal_over_orange_over_a_hollow_icon() {
 +    let mut state = sidebar_tabs_state(2, 1);
 +    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
-+    projected.workspaces[0].agent_status = AgentStatus::Unknown;
 +    for tab in &mut projected.tabs {
 +        tab.agent_status = AgentStatus::Unknown;
 +        tab.activity = crate::protocol::ClientShellTabActivity::Idle;
 +    }
-+    projected.tabs[1].input_pending = true;
-+    state.set_snapshot(Box::new(projected.clone()));
-+    let space_icon_cell = |state: &mut ClientShellState| {
++    let space_icon_cell = |state: &mut ClientShellState, projected: &ClientShellSnapshot| {
++        state.set_snapshot(Box::new(projected.clone()));
 +        let frame = state.compose(106, 30).expect("sidebar tabs");
 +        let layout = state.layout(106, 30);
 +        let buffer = frame.to_ratatui_buffer().expect("sidebar tabs buffer");
@@ -309,14 +663,29 @@ index 76ded33..ce52362 100644
 +    };
 +    let palette = state.config.palette.clone();
 +
-+    assert_eq!(space_icon_cell(&mut state), ("■".to_owned(), palette.mauve));
++    projected.workspaces[0].agent_status = AgentStatus::Idle;
++    assert_eq!(
++        space_icon_cell(&mut state, &projected),
++        ("○".to_owned(), palette.green)
++    );
 +
 +    projected.workspaces[0].agent_status = AgentStatus::Working;
-+    state.set_snapshot(Box::new(projected));
-+    assert_eq!(space_icon_cell(&mut state).1, palette.yellow);
++    assert_eq!(space_icon_cell(&mut state, &projected).1, palette.yellow);
++
++    projected.tabs[0].activity = crate::protocol::ClientShellTabActivity::Unread;
++    assert_eq!(space_icon_cell(&mut state, &projected).1, palette.teal);
++
++    projected.tabs[1].input_pending = true;
++    assert_eq!(
++        space_icon_cell(&mut state, &projected),
++        ("■".to_owned(), palette.mauve)
++    );
++
++    projected.workspaces[0].agent_status = AgentStatus::Blocked;
++    assert_eq!(space_icon_cell(&mut state, &projected).1, palette.red);
 +}
 diff --git a/src/pane.rs b/src/pane.rs
-index f80baeb..bd9d2f2 100644
+index f80baeb8..bd9d2f26 100644
 --- a/src/pane.rs
 +++ b/src/pane.rs
 @@ -3522,6 +3522,10 @@ impl PaneRuntime {
@@ -331,7 +700,7 @@ index f80baeb..bd9d2f2 100644
          self.terminal.visible_ansi()
      }
 diff --git a/src/pane/terminal.rs b/src/pane/terminal.rs
-index db540d5..c6306fd 100644
+index db540d52..c6306fde 100644
 --- a/src/pane/terminal.rs
 +++ b/src/pane/terminal.rs
 @@ -483,6 +483,10 @@ impl PaneTerminal {
@@ -364,7 +733,7 @@ index db540d5..c6306fd 100644
          self.core
              .lock()
 diff --git a/src/protocol/wire.rs b/src/protocol/wire.rs
-index 85290f5..ef7573e 100644
+index 85290f5f..05da7dda 100644
 --- a/src/protocol/wire.rs
 +++ b/src/protocol/wire.rs
 @@ -1064,6 +1064,8 @@ pub struct ClientShellTab {
@@ -376,7 +745,16 @@ index 85290f5..ef7573e 100644
  }
  
  /// Shell command state of a tab, read from the foreground process group, not agent detection.
-@@ -2879,6 +2881,7 @@ mod tests {
+@@ -1118,6 +1120,8 @@ pub struct ClientShellAgent {
+     pub state_labels: Vec<(String, String)>,
+     pub tokens: Vec<(String, String)>,
+     pub focused: bool,
++    #[serde(default)]
++    pub input_pending: bool,
+ }
+ 
+ /// Origin-relative geometry for one pane in a rendered pane surface.
+@@ -2879,6 +2883,7 @@ mod tests {
                  path: None,
                  ssh: false,
                  activity: ClientShellTabActivity::Idle,
@@ -385,29 +763,40 @@ index 85290f5..ef7573e 100644
              panes: vec![ClientShellPane {
                  pane_id: "w1:p1".into(),
 diff --git a/src/server/client_shell.rs b/src/server/client_shell.rs
-index 73e5f33..7d7b91f 100644
+index 73e5f336..6f9b2298 100644
 --- a/src/server/client_shell.rs
 +++ b/src/server/client_shell.rs
-@@ -137,11 +137,28 @@ pub(super) fn snapshot_with_completions(
+@@ -14,6 +14,22 @@ pub(super) fn snapshot(
+     snapshot_with_completions(app, boot_id, revision, config_diagnostic, location).0
+ }
+ 
++fn prompt_input_pending(app: &app::App, terminal_id: &crate::terminal::TerminalId) -> bool {
++    let Some(runtime) = app.terminal_runtimes.get(terminal_id) else {
++        return false;
++    };
++    match app
++        .state
++        .terminals
++        .get(terminal_id)
++        .and_then(|terminal| terminal.effective_known_agent())
++    {
++        None => runtime.prompt_has_input(false),
++        Some(crate::detect::Agent::Claude) => runtime.prompt_has_input(true),
++        Some(_) => false,
++    }
++}
++
+ pub(super) fn snapshot_with_completions(
+     app: &app::App,
+     boot_id: &str,
+@@ -137,11 +153,16 @@ pub(super) fn snapshot_with_completions(
                  })
                  .max_by_key(|activity| activity.priority())
                  .unwrap_or_default();
-+            let input_pending = state.panes.values().any(|pane| {
-+                let terminal_id = &pane.attached_terminal_id;
-+                let Some(runtime) = app.terminal_runtimes.get(terminal_id) else {
-+                    return false;
-+                };
-+                match app
-+                    .state
-+                    .terminals
-+                    .get(terminal_id)
-+                    .and_then(|terminal| terminal.effective_known_agent())
-+                {
-+                    None => runtime.prompt_has_input(false),
-+                    Some(crate::detect::Agent::Claude) => runtime.prompt_has_input(true),
-+                    Some(_) => false,
-+                }
-+            });
++            let input_pending = state
++                .panes
++                .values()
++                .any(|pane| prompt_input_pending(app, &pane.attached_terminal_id));
              protocol::ClientShellTab {
                  title,
                  path,
@@ -417,8 +806,32 @@ index 73e5f33..7d7b91f 100644
                  focused,
                  tab_id,
                  workspace_id: tab.workspace_id,
+@@ -187,6 +208,15 @@ pub(super) fn snapshot_with_completions(
+         .map(|agent| {
+             let pane_id = agent.pane_id;
+             let focused = focused_pane_id.as_deref() == Some(pane_id.as_str());
++            let input_pending = app
++                .parse_pane_id(&pane_id)
++                .and_then(|(workspace_index, pane_id)| {
++                    app.state
++                        .workspaces
++                        .get(workspace_index)?
++                        .terminal_id(pane_id)
++                })
++                .is_some_and(|terminal_id| prompt_input_pending(app, terminal_id));
+             let mut state_labels = agent.state_labels.into_iter().collect::<Vec<_>>();
+             state_labels.sort_by(|left, right| left.0.cmp(&right.0));
+             let mut tokens = agent.tokens;
+@@ -217,6 +247,7 @@ pub(super) fn snapshot_with_completions(
+                 state_labels,
+                 tokens,
+                 focused,
++                input_pending,
+             }
+         })
+         .collect();
 diff --git a/src/server/mod.rs b/src/server/mod.rs
-index 2c87c6d..543d040 100644
+index 2c87c6d4..543d0404 100644
 --- a/src/server/mod.rs
 +++ b/src/server/mod.rs
 @@ -16,6 +16,7 @@ pub mod headless;
@@ -431,7 +844,7 @@ index 2c87c6d..543d040 100644
  pub(crate) mod render_stream;
 diff --git a/src/server/prompt_input.rs b/src/server/prompt_input.rs
 new file mode 100644
-index 0000000..fdf261a
+index 00000000..fdf261a2
 --- /dev/null
 +++ b/src/server/prompt_input.rs
 @@ -0,0 +1,127 @@
@@ -563,7 +976,7 @@ index 0000000..fdf261a
 +    }
 +}
 diff --git a/src/terminal/runtime.rs b/src/terminal/runtime.rs
-index 23b61da..8930a22 100644
+index 23b61da2..8930a22a 100644
 --- a/src/terminal/runtime.rs
 +++ b/src/terminal/runtime.rs
 @@ -364,6 +364,10 @@ impl TerminalRuntime {
