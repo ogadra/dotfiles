@@ -522,7 +522,7 @@ index c9f02278..ba4ed3ed 100644
      }
      let mut state = ClientShellState::new(ClientShellConfig::from_config(&Config::default()));
 diff --git a/src/client/shell/tests/sidebar_tabs.rs b/src/client/shell/tests/sidebar_tabs.rs
-index 76ded330..a23b288c 100644
+index 76ded330..fa2a26e8 100644
 --- a/src/client/shell/tests/sidebar_tabs.rs
 +++ b/src/client/shell/tests/sidebar_tabs.rs
 @@ -21,6 +21,7 @@ fn sidebar_tabs_state(tab_count: usize, focused: usize) -> ClientShellState {
@@ -614,7 +614,17 @@ index 76ded330..a23b288c 100644
  #[test]
  fn tab_running_ssh_names_itself_in_red() {
      let mut state = sidebar_tabs_state(3, 2);
-@@ -381,3 +435,74 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+@@ -375,9 +429,84 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+ 
+     projected.tabs[2].activity = crate::protocol::ClientShellTabActivity::Running;
+     state.set_snapshot(Box::new(projected.clone()));
++    assert_eq!(space_icon(&mut state), ("■".to_owned(), palette.teal));
++
++    projected.tabs[1].activity = crate::protocol::ClientShellTabActivity::Idle;
++    state.set_snapshot(Box::new(projected.clone()));
+     assert_eq!(space_icon(&mut state), ("■".to_owned(), palette.yellow));
+ 
+     projected.workspaces[0].agent_status = AgentStatus::Done;
      state.set_snapshot(Box::new(projected));
      assert_eq!(space_icon(&mut state), ("●".to_owned(), palette.teal));
  }
