@@ -10,7 +10,7 @@ repo=$1
 context=$2
 lane_script="$HOME/.claude/scripts/orchestrator-lane.sh"
 policy_dir="$HOME/.claude/skills/review/policies"
-perspectives=(absolute-rules stop-slop security architecture code-quality testing ai-antipattern)
+perspectives=(absolute-rules stop-slop security architecture code-quality testing ai-antipattern version)
 
 if [[ "$repo" != /* ]] || [ ! -d "$repo" ] || [ ! -r "$context" ]; then
   printf 'repo must be an absolute directory and review context must be readable\n' >&2

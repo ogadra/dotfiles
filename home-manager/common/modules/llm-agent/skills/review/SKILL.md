@@ -47,7 +47,7 @@ diffは大きくても全部をレビュー対象にする。
 
 ### 2. herdrレーンで並列レビュー
 
-PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで7つのherdrレーンを起動する。
+PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで8つのherdrレーンを起動する。
 
 ```bash
 bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
@@ -55,7 +55,7 @@ bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコン
 
 コンテキストファイルにはPRタイトル、PR本文、完全なdiffを記載する。ブランチのレビューでは、タイトルにブランチ名、本文にコミットメッセージの一覧を使う。出力されたJSONからpane IDを控える。結果を受け取ったレーンは、その場で `herdr pane close <pane_id>` でタブごと閉じる。
 
-スクリプトは7観点分の指示ファイルを作成し、各レーンのJSONにpane IDと観点名を付けて返す。
+スクリプトは8観点分の指示ファイルを作成し、各レーンのJSONにpane IDと観点名を付けて返す。
 
 #### 観点とポリシーファイル対応表
 
@@ -70,10 +70,11 @@ bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコン
 | code-quality | `code-quality.md` |
 | testing | `testing.md` |
 | ai-antipattern | `ai-antipattern.md` |
+| version | `version.md` |
 
 ### 3. 結果の統合
 
-7つのレーンから返ったfindingsをマージする。
+8つのレーンから返ったfindingsをマージする。
 
 - 同一の file, line, problem をもつ重複
     - 1件に統合する
