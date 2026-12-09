@@ -42,6 +42,7 @@ in
   "review/policies/security.md" = ./skills/review/policies/security.md;
   "review/policies/stop-slop.md" = ./skills/review/policies/stop-slop.md;
   "review/policies/testing.md" = ./skills/review/policies/testing.md;
+  "review/policies/version.md" = ./skills/review/policies/version.md;
   "terraform/SKILL.md" = ./skills/terraform/SKILL.md;
   "version/SKILL.md" = ./skills/version/SKILL.md;
 }
