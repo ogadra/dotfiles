@@ -164,19 +164,17 @@ index 03446acc..3c16eb2c 100644
          vec![vec![crate::ui::ResolvedToken {
              kind: crate::ui::ResolvedTokenKind::StateIcon,
 diff --git a/src/client/shell/endpoint_agent_state.rs b/src/client/shell/endpoint_agent_state.rs
-index 1ebcd35d..123627d7 100644
+index 1ebcd35d..108042a4 100644
 --- a/src/client/shell/endpoint_agent_state.rs
 +++ b/src/client/shell/endpoint_agent_state.rs
-@@ -223,7 +223,9 @@ mod tests {
+@@ -223,6 +223,7 @@ mod tests {
              state_labels: Vec::new(),
              tokens: Vec::new(),
              focused: true,
 +            input_pending: false,
          }
-+        input_pending: false,
      }
  
-     fn snapshot(status: AgentStatus, sequence: u64, revision: u64) -> ClientShellSnapshot {
 diff --git a/src/client/shell/endpoint_agents.rs b/src/client/shell/endpoint_agents.rs
 index b56b41fa..a698a205 100644
 --- a/src/client/shell/endpoint_agents.rs
@@ -440,19 +438,17 @@ index ed0d2a35..4a509b53 100644
      let mut second_agent = first_agent.clone();
      second_agent.pane_id = "pane_2".into();
 diff --git a/src/client/shell/tests/endpoints.rs b/src/client/shell/tests/endpoints.rs
-index c0a7e523..734de6fe 100644
+index c0a7e523..ffa9d906 100644
 --- a/src/client/shell/tests/endpoints.rs
 +++ b/src/client/shell/tests/endpoints.rs
-@@ -37,7 +37,9 @@ fn agent(
+@@ -37,6 +37,7 @@ fn agent(
          state_labels: Vec::new(),
          tokens: Vec::new(),
          focused: true,
 +        input_pending: false,
      }
-+    input_pending: false,
  }
  
- fn current_workspace_view() -> crate::api::schema::AgentViewSetParams {
 diff --git a/src/client/shell/tests/keybindings_settings.rs b/src/client/shell/tests/keybindings_settings.rs
 index 28931d61..ec52ea94 100644
 --- a/src/client/shell/tests/keybindings_settings.rs
