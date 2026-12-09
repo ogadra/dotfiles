@@ -4,10 +4,12 @@ use open qw(:std :encoding(UTF-8));
 
 my ($ja, $en) = (0, 0);
 while (<>) {
-    if (/\p{Hiragana}|\p{Katakana}|\p{Han}/) {
-        $ja++;
-    } elsif (/[A-Za-z]+(?:\s+[A-Za-z]+){3,}/) {
+    my $ja_chars = () = /\p{Hiragana}|\p{Katakana}|\p{Han}/g;
+    my $en_words = () = /[A-Za-z]+/g;
+    if (/[A-Za-z]+(?:\s+[A-Za-z]+){3,}/ && $en_words > $ja_chars) {
         $en++;
+    } elsif ($ja_chars) {
+        $ja++;
     }
 }
 

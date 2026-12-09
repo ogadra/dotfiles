@@ -24,6 +24,11 @@ jobs:
       - run: uv run --locked python -m unittest discover -s home-manager/common/modules/llm-agent/scripts/tests
       - run: uv run --locked python -m unittest discover -s home-manager/common/cli/claude-code/scripts
       - run: uv run --locked python .github/scripts/check_systems.py $(git ls-files "*.nix")
+  perl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: prove home-manager/common/modules/llm-agent/scripts/tests
   nix:
     runs-on: ubuntu-latest
     steps:
