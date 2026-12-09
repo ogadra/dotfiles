@@ -27,6 +27,7 @@ let
   bundleId = "net.mtgto.inputmethod.macSKK";
   prefsDir = "$HOME/Library/Containers/${bundleId}/Data/Library/Preferences";
   keyBindingSetId = "numpad-enter";
+  completionConfirmationTimeLimitMs = "1500";
 
   asciiInputSourceId = "${bundleId}.ascii";
 
@@ -112,6 +113,14 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
       /usr/bin/killall cfprefsd 2>/dev/null || true
       /usr/bin/defaults write ${bundleId} keyBindingSets "$(/bin/cat ${./keyBindingSets.plist})"
       /usr/bin/defaults write ${bundleId} selectedKeyBindingSetId -string "${keyBindingSetId}"
+    fi
+  '';
+
+  home.activation.configureMacSKKCompletion = lib.hm.dag.entryAfter [ "signWezTerm" ] ''
+    if [ -d "${prefsDir}" ] && [ "$(/usr/bin/defaults read ${bundleId} completionConfirmationTimeLimit 2>/dev/null)" != "${completionConfirmationTimeLimitMs}" ]; then
+      /usr/bin/pkill -x macSKK 2>/dev/null || true
+      /usr/bin/killall cfprefsd 2>/dev/null || true
+      /usr/bin/defaults write ${bundleId} completionConfirmationTimeLimit -int ${completionConfirmationTimeLimitMs}
     fi
   '';
 }
