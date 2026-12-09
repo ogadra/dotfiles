@@ -163,6 +163,14 @@ in
         ./patches/single-client-sound.patch
         ./patches/prompt-input.patch
       ];
+      doCheck = true;
+      cargoTestFlags = [ "--bins" ];
+      checkFlags = [
+        "client::shell::tests::sidebar_tabs::"
+        "server::git_path::"
+        "server::prompt_input::"
+        "server::shell_activity::"
+      ];
     });
     settings = {
       onboarding = false;
