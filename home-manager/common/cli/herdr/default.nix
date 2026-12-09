@@ -163,9 +163,7 @@ in
         ./patches/single-client-sound.patch
         ./patches/prompt-input.patch
       ];
-      # nixpkgs turns checks off because upstream's tests depend on the host, so only the modules the patches create run, which hold none of upstream's tests
       doCheck = true;
-      # Unit tests live in the binary crate, and --bins leaves out the tests/ integration tests
       cargoTestFlags = [ "--bins" ];
       checkFlags = [
         "client::shell::tests::sidebar_tabs::"
