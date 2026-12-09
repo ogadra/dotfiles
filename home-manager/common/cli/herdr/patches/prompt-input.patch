@@ -91,7 +91,7 @@ index 4bf36754..7f9fa5de 100644
      ffi::GhosttyPoint {
          tag: ffi::GhosttyPointTag_GHOSTTY_POINT_TAG_SCREEN,
 diff --git a/src/client/shell/agent_sidebar.rs b/src/client/shell/agent_sidebar.rs
-index 03446acc..d5200555 100644
+index 03446acc..3c16eb2c 100644
 --- a/src/client/shell/agent_sidebar.rs
 +++ b/src/client/shell/agent_sidebar.rs
 @@ -16,6 +16,7 @@ pub(super) struct AgentRow {
@@ -110,12 +110,38 @@ index 03446acc..d5200555 100644
      })
  }
  
-@@ -413,7 +415,13 @@ pub(super) fn render_agent_row(
+@@ -392,6 +394,25 @@ pub(super) fn put_key_hint(
+     );
+ }
+ 
++pub(super) fn input_pending_icon(
++    icon: &'static str,
++    status: crate::api::schema::AgentStatus,
++    input_pending: bool,
++    config: &ClientShellConfig,
++) -> (&'static str, ratatui::style::Color) {
++    use crate::api::schema::AgentStatus;
++
++    if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
++        let icon = match icon {
++            "○" => "●",
++            "□" => "■",
++            icon => icon,
++        };
++        return (icon, config.palette.mauve);
++    }
++    (icon, status_color(status, &config.palette))
++}
++
+ pub(super) fn render_agent_row(
+     buffer: &mut Buffer,
+     rect: Rect,
+@@ -413,7 +434,13 @@ pub(super) fn render_agent_row(
      } else {
          Style::default().fg(palette.subtext0)
      };
 -    let status_style = Style::default().fg(status_color(row.status, palette));
-+    let (icon, icon_color) = super::sidebar_tabs::input_pending_icon(
++    let (icon, icon_color) = input_pending_icon(
 +        status_icon(row.status, config.status_indicators),
 +        row.status,
 +        row.input_pending,
@@ -125,7 +151,7 @@ index 03446acc..d5200555 100644
      let secondary = if row.focused {
          Style::default()
              .fg(palette.overlay0)
-@@ -421,10 +429,7 @@ pub(super) fn render_agent_row(
+@@ -421,10 +448,7 @@ pub(super) fn render_agent_row(
      } else {
          Style::default().fg(palette.overlay0)
      };
@@ -152,14 +178,14 @@ index 1ebcd35d..123627d7 100644
  
      fn snapshot(status: AgentStatus, sequence: u64, revision: u64) -> ClientShellSnapshot {
 diff --git a/src/client/shell/endpoint_agents.rs b/src/client/shell/endpoint_agents.rs
-index b56b41fa..218281a5 100644
+index b56b41fa..a698a205 100644
 --- a/src/client/shell/endpoint_agents.rs
 +++ b/src/client/shell/endpoint_agents.rs
 @@ -16,20 +16,23 @@ pub(super) fn render_collapsed(
              buffer.set_style(rect, Style::default().bg(config.palette.active_row_bg));
          }
          let initial = row.machine_label.chars().next().unwrap_or('?');
-+        let (icon, color) = super::sidebar_tabs::input_pending_icon(
++        let (icon, color) = super::agent_sidebar::input_pending_icon(
 +            status_icon(row.agent.status, config.status_indicators),
 +            row.agent.status,
 +            row.agent.input_pending,
@@ -247,10 +273,10 @@ index aabd956e..687b8e40 100644
  
  pub(in crate::client::shell) fn displayed_workspace_status(
 diff --git a/src/client/shell/sidebar_tabs.rs b/src/client/shell/sidebar_tabs.rs
-index f7942ef8..6269ecab 100644
+index f7942ef8..3144f764 100644
 --- a/src/client/shell/sidebar_tabs.rs
 +++ b/src/client/shell/sidebar_tabs.rs
-@@ -224,33 +224,51 @@ fn render_tab_row(
+@@ -224,34 +224,33 @@ fn render_tab_row(
      }
  }
  
@@ -292,28 +318,11 @@ index f7942ef8..6269ecab 100644
 +            ClientShellTabActivity::Idle => ("□", AgentStatus::Idle),
 +        }
      };
-+    input_pending_icon(icon, status, input_pending, config)
-+}
-+
-+pub(super) fn input_pending_icon(
-+    icon: &'static str,
-+    status: crate::api::schema::AgentStatus,
-+    input_pending: bool,
-+    config: &ClientShellConfig,
-+) -> (&'static str, ratatui::style::Color) {
-+    use crate::api::schema::AgentStatus;
-+
-+    if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
-+        let icon = match icon {
-+            "○" => "●",
-+            "□" => "■",
-+            icon => icon,
-+        };
-+        return (icon, config.palette.mauve);
-+    }
-     (icon, status_color(status, &config.palette))
+-    (icon, status_color(status, &config.palette))
++    super::super::agent_sidebar::input_pending_icon(icon, status, input_pending, config)
  }
  
+ fn focused_workspace_tabs(snapshot: &ClientShellSnapshot) -> impl Iterator<Item = &ClientShellTab> {
 diff --git a/src/client/shell/tests/agents_worktrees_notifications.rs b/src/client/shell/tests/agents_worktrees_notifications.rs
 index df09f464..6fa34191 100644
 --- a/src/client/shell/tests/agents_worktrees_notifications.rs
