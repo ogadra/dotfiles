@@ -16,17 +16,8 @@ flag_dir=$(dirname "$flag")
 
 deny() {
   # shellcheck disable=SC2016
-  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `bash ~/.claude/scripts/orchestrator-lane.sh` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
+  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `bash ~/.claude/scripts/orchestrator-lane.sh` and close it with `bash ~/.claude/scripts/orchestrator-close.sh` when it finishes.\n' "$1" >&2
   exit 2
-}
-
-is_lane_history_move() {
-  local id='[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}'
-  local projects="[~]/\\.claude/projects/[A-Za-z0-9-]+/"
-  local lanes="[~]/\\.claude/orchestrator-lanes/"
-  local archive="^mv ${projects}${id}\\.jsonl ${lanes}\$"
-  local restore="^mv ${lanes}${id}\\.jsonl ${projects}\$"
-  [[ "$1" =~ $archive || "$1" =~ $restore ]]
 }
 
 case "$EVENT" in
@@ -74,9 +65,8 @@ case "$TOOL" in
       esac
       case "$SEG" in
         # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
-        "herdr "* | "jq "* | "bash "[~]"/.claude/scripts/orchestrator-lane.sh "* | "bash "[~]"/.claude/scripts/review-lanes.sh "* | "mkdir -p "[~]"/.claude/orchestrator-lanes") ;;
-        "mv "*) is_lane_history_move "$SEG" || deny "mv only moves a lane transcript between ~/.claude/projects/<dir>/ and ~/.claude/orchestrator-lanes/." ;;
-        *) deny "only herdr, jq, lane launchers and lane transcript moves run here." ;;
+        "herdr "* | "jq "* | "bash "[~]"/.claude/scripts/orchestrator-lane.sh "* | "bash "[~]"/.claude/scripts/orchestrator-close.sh "* | "bash "[~]"/.claude/scripts/review-lanes.sh "*) ;;
+        *) deny "only herdr, jq and the lane scripts run here." ;;
       esac
     done < <(printf '%s' "$CMD" | bash "$SCRIPT_DIR/normalize.sh")
     ;;

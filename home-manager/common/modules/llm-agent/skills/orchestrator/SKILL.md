@@ -31,14 +31,8 @@ disable-model-invocation: true
 - `bash ~/.claude/scripts/orchestrator-lane.sh`
     - レーンを起動する
     - レーンを起動し直す
-- `mkdir -p ~/.claude/orchestrator-lanes`
-    - 履歴の退避先を作る
-- `mv`
-    - 使う操作
-        - 閉じたレーンの履歴を退避先へ移す
-        - 退避した履歴を元の場所へ戻す
-    - 引数
-        - 「レーンの履歴を退避する」の形に限る
+- `bash ~/.claude/scripts/orchestrator-close.sh`
+    - レーンを閉じる
 - `ListAgents`
     - 自分のセッション名を調べる
 - `SendMessage`
@@ -64,7 +58,6 @@ disable-model-invocation: true
             - 親がフックに止められて、自分でコードを読めない
     - レーンを起動したこと
     - レーンを閉じたこと
-    - 履歴を退避したこと
     - スキルの手順どおりに進めたこと
         - 例
             - 裏取りレーンを立てた
@@ -94,8 +87,6 @@ disable-model-invocation: true
 
 herdrは次の操作に使う。
 
-- レーンを閉じる
-    - `herdr tab close`
 - 画面を読む
     - `herdr agent read`
 - 状態を調べる
@@ -170,11 +161,11 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 - `session_id`
     - 使う場面
         - レーンを起動し直すとき
-        - 履歴を退避するとき
 - `pane_id`
     - 使う場面
         - 監視
         - 承認
+        - レーンを閉じるとき
 
 スクリプトが `herdr agent start` の失敗で終わった場合は次の順に進める。
 
@@ -186,8 +177,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 
 #### レーンを起動し直す
 
-1. タブが残っている場合
-    - `herdr tab close` で閉じる
+1. 「レーンを閉じる手順」でレーンを閉じる
 2. 控えたセッションIDを4つ目の引数に足して、スクリプトを実行する
 
     ```bash
@@ -210,8 +200,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 - 閉じるとき
     - `[orchestrator:verify ...]` の結果を受けたとき
 - 閉じる手順
-    1. `herdr tab close` でタブを閉じる
-    2. 「レーンの履歴を退避する」の手順を実行する
+    - 「レーンを閉じる手順」に従う
 
 ### 5. レーンのセッション名を控える
 
@@ -358,9 +347,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
     - 指示文の雛形にある後片付けの手順に従わせる
 2. 作業レーンから `cleaned` の報告を受ける
 3. 後片付けの結果を確かめる裏取りレーンを立てる
-4. `herdr tab close` でタブを閉じる
-
-どの種類のレーンも、親が `herdr tab close` でタブを閉じたら、続けて「レーンの履歴を退避する」の手順を実行する。
+4. 「レーンを閉じる手順」でレーンを閉じる
 
 終了条件を満たす前にユーザーかワーカーがタブを閉じたら、`AskUserQuestion` で次の2択を聞く。
 
@@ -368,22 +355,15 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
     - 「レーンを起動し直す」の手順に従う
 - レーンを起動し直さない
     - そのレーンを控えた一覧から外す
-    - 「レーンの履歴を退避する」の手順を実行する
+    - 「レーンを閉じる手順」を実行する
 
-#### レーンの履歴を退避する
-
-`claude -r` は `~/.claude/projects/<履歴のディレクトリ名>/` にある履歴を候補に出す。閉じたレーンの履歴を `~/.claude/orchestrator-lanes/` へ移し、ユーザーが `claude -r` で開く候補から外す。`<履歴のディレクトリ名>` には対象リポジトリの絶対パスの英数字以外を `-` に替えたものを入れる。
+#### レーンを閉じる手順
 
 ```bash
-mkdir -p ~/.claude/orchestrator-lanes
-mv ~/.claude/projects/<履歴のディレクトリ名>/<セッションID>.jsonl ~/.claude/orchestrator-lanes/
+bash ~/.claude/scripts/orchestrator-close.sh <pane_id>
 ```
 
-退避したレーンを起動し直すときは先に履歴を戻してから「レーンを起動し直す」の手順に従う。
-
-```bash
-mv ~/.claude/orchestrator-lanes/<セッションID>.jsonl ~/.claude/projects/<履歴のディレクトリ名>/
-```
+スクリプトはタブが残っていれば閉じ、レーンの履歴を `~/.claude/orchestrator-lanes/` へ移して `claude -r` の候補から外す。タブが既に閉じていても実行する。起動し直すときは `orchestrator-lane.sh` が履歴を元の場所へ戻す。
 
 ## ワーカーへ渡す指示文の雛形
 
@@ -470,7 +450,7 @@ task_id: <task_id>
         - ユーザーが `AskUserQuestion` でpushを断った
         - `done` の報告をユーザーへ中継した
 - 閉じる手順
-    - `herdr tab close` でタブを閉じる
+    - 「レーンを閉じる手順」でレーンを閉じる
     - 残すもの
         - worktree
         - ブランチ
@@ -499,4 +479,4 @@ task_id: <task_id>
     1. `done` の報告の中身をユーザーへ書く
         - 判断が要る点が書かれている場合
             - 同じ返答の中で `AskUserQuestion` を呼ぶ
-    2. `herdr tab close` でタブを閉じる
+    2. 「レーンを閉じる手順」でレーンを閉じる
