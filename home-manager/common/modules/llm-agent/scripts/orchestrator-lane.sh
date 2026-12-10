@@ -29,6 +29,12 @@ jq -cn --arg session_id "$session_id" --arg workspace_id "$workspace_id" --arg p
   '{session_id: $session_id, workspace_id: $workspace_id, pane_id: $pane_id}'
 
 history="$HOME/.claude/projects/${repo//[^[:alnum:]]/-}/$session_id.jsonl"
+archive="$HOME/.claude/orchestrator-lanes"
+mkdir -p "$archive/sessions"
+[ ! -f "$archive/$session_id.jsonl" ] || mv "$archive/$session_id.jsonl" "$history"
+terminal_id=$(herdr pane get "$pane_id" | jq -r '.result.pane.terminal_id')
+printf '%s\t%s\t%s\n' "$pane_id" "$terminal_id" "$history" >"$archive/sessions/$session_id"
+
 if [ -f "$history" ]; then
   herdr agent start "$label" --kind claude --pane "$pane_id" -- --resume "$session_id" >/dev/null
 else
