@@ -359,11 +359,18 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 
 #### レーンを閉じる手順
 
+次のときに実行する。
+
+- レーンの終了条件を満たした
+- レーンを起動し直す前
+- ユーザーかワーカーがタブを閉じた
+    - 起動し直すときも、起動し直さないときも実行する
+
 ```bash
 bash ~/.claude/scripts/orchestrator-close.sh <pane_id>
 ```
 
-スクリプトはタブが残っていれば閉じ、レーンの履歴を `~/.claude/orchestrator-lanes/` へ移して `claude -r` の候補から外す。タブが既に閉じていても実行する。起動し直すときは `orchestrator-lane.sh` が履歴を元の場所へ戻す。
+実行すると、レーンのタブが閉じ、そのレーンは `claude -r` の候補に出なくなる。「レーンを起動し直す」の手順で起動し直したレーンは、閉じる前の続きから動く。
 
 ## ワーカーへ渡す指示文の雛形
 
