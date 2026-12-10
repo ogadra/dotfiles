@@ -25,6 +25,12 @@ case "$EVENT" in
   UserPromptSubmit)
     if printf '%s' "$INPUT" | jq -e '.prompt // "" | test("^\\s*/orchestrator(\\s|$)")' >/dev/null; then
       mkdir -p "$flag_dir" && touch "$flag"
+      TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // ""')
+      SUMMARY=$({ [ -f "$TRANSCRIPT" ] && grep -h -e '"type":"custom-title"' -e '"type":"ai-title"' "$TRANSCRIPT"; } | jq -rs '(map(select(.type == "custom-title")) | last | .customTitle) // (map(select(.type == "ai-title")) | last | .aiTitle) // ""')
+      [ -n "$SUMMARY" ] || SUMMARY=$(printf '%s' "$INPUT" | jq -r '.prompt | sub("^\\s*/orchestrator\\s*"; "") | gsub("\\s+"; " ") | .[0:50]')
+      SUMMARY=${SUMMARY#orchestrator: }
+      [ "$SUMMARY" != orchestrator ] || SUMMARY=""
+      jq -cn --arg title "orchestrator${SUMMARY:+: $SUMMARY}" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", sessionTitle: $title}}'
     fi
     exit 0
     ;;
