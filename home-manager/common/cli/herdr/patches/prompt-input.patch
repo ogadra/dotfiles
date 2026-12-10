@@ -562,7 +562,7 @@ index 76ded330..fa2a26e8 100644
          })
          .collect();
      state.config.agents.rows = vec![vec![crate::config::AgentSidebarToken::Agent]];
-@@ -278,6 +282,56 @@ fn only_the_focused_agent_is_bold() {
+@@ -278,6 +282,58 @@ fn only_the_focused_agent_is_bold() {
      assert!(!bold_at("other"));
  }
  
@@ -574,6 +574,7 @@ index 76ded330..fa2a26e8 100644
 +        ("idle", AgentStatus::Idle, true),
 +        ("done", AgentStatus::Done, true),
 +        ("busy", AgentStatus::Working, true),
++        ("blocked", AgentStatus::Blocked, true),
 +        ("empty", AgentStatus::Idle, false),
 +    ]
 +    .into_iter()
@@ -613,13 +614,14 @@ index 76ded330..fa2a26e8 100644
 +    assert_eq!(icon_cell("idle"), ("●".to_owned(), palette.mauve));
 +    assert_eq!(icon_cell("done").1, palette.mauve);
 +    assert_eq!(icon_cell("busy").1, palette.mauve);
++    assert_eq!(icon_cell("blocked").1, status_color(AgentStatus::Blocked, palette));
 +    assert_eq!(icon_cell("empty").1, status_color(AgentStatus::Idle, palette));
 +}
 +
  #[test]
  fn tab_running_ssh_names_itself_in_red() {
      let mut state = sidebar_tabs_state(3, 2);
-@@ -375,9 +429,84 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
+@@ -375,9 +431,86 @@ fn a_space_without_an_agent_shows_the_command_state_its_tabs_most_need_attention
  
      projected.tabs[2].activity = crate::protocol::ClientShellTabActivity::Running;
      state.set_snapshot(Box::new(projected.clone()));
@@ -636,13 +638,14 @@ index 76ded330..fa2a26e8 100644
 +
 +#[test]
 +fn tabs_whose_prompt_holds_typed_text_turn_mauve_even_while_running() {
-+    let mut state = sidebar_tabs_state(4, 1);
++    let mut state = sidebar_tabs_state(5, 1);
 +    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
 +    for (tab, (status, activity)) in projected.tabs.iter_mut().zip([
 +        (AgentStatus::Done, crate::protocol::ClientShellTabActivity::Running),
 +        (AgentStatus::Working, crate::protocol::ClientShellTabActivity::Running),
 +        (AgentStatus::Unknown, crate::protocol::ClientShellTabActivity::Unread),
 +        (AgentStatus::Unknown, crate::protocol::ClientShellTabActivity::Running),
++        (AgentStatus::Blocked, crate::protocol::ClientShellTabActivity::Running),
 +    ]) {
 +        tab.agent_status = status;
 +        tab.activity = activity;
@@ -662,6 +665,7 @@ index 76ded330..fa2a26e8 100644
 +    assert_eq!(icon_color("name2"), palette.mauve);
 +    assert_eq!(icon_color("name3"), palette.mauve);
 +    assert_eq!(icon_color("name4"), palette.mauve);
++    assert_eq!(icon_color("name5"), status_color(AgentStatus::Blocked, palette));
 +}
 +
 +#[test]
