@@ -1,4 +1,4 @@
-Modified by ogadra: color a sidebar tab, agent, and space mauve while a prompt in it holds typed text that waits for Enter and it is otherwise idle or finished, and rank a space's icon across its tabs and agents as red, mauve, teal, orange, then hollow; the text is read from the screen: Claude Code's input box between its two lowest rules, skipping its mode marker, faint placeholder, and inverse cursor, and for shells the cells OSC 133 marked as input left of the cursor, which skips fish's autosuggestion. Applied to herdr v0.9.5 (Apache-2.0).
+Modified by ogadra: color a sidebar tab, agent, and space mauve while a prompt in it holds typed text that waits for Enter and it is not blocked, even while it runs, and rank a space's icon across its tabs and agents as red, mauve, teal, orange, then hollow; the text is read from the screen: Claude Code's input box between its two lowest rules, skipping its mode marker, faint placeholder, and inverse cursor, and for shells the cells OSC 133 marked as input left of the cursor, which skips fish's autosuggestion. Applied to herdr v0.9.5 (Apache-2.0).
 
 diff --git a/crates/ghostty-vt/src/lib.rs b/crates/ghostty-vt/src/lib.rs
 index 4bf36754..7f9fa5de 100644
@@ -110,7 +110,7 @@ index 03446acc..3c16eb2c 100644
      })
  }
  
-@@ -392,6 +394,25 @@ pub(super) fn put_key_hint(
+@@ -392,6 +394,30 @@ pub(super) fn put_key_hint(
      );
  }
  
@@ -122,7 +122,12 @@ index 03446acc..3c16eb2c 100644
 +) -> (&'static str, ratatui::style::Color) {
 +    use crate::api::schema::AgentStatus;
 +
-+    if input_pending && matches!(status, AgentStatus::Idle | AgentStatus::Done) {
++    if input_pending
++        && matches!(
++            status,
++            AgentStatus::Idle | AgentStatus::Working | AgentStatus::Done
++        )
++    {
 +        let icon = match icon {
 +            "○" => "●",
 +            "□" => "■",
@@ -136,7 +141,7 @@ index 03446acc..3c16eb2c 100644
  pub(super) fn render_agent_row(
      buffer: &mut Buffer,
      rect: Rect,
-@@ -413,7 +434,13 @@ pub(super) fn render_agent_row(
+@@ -413,7 +439,13 @@ pub(super) fn render_agent_row(
      } else {
          Style::default().fg(palette.subtext0)
      };
@@ -151,7 +156,7 @@ index 03446acc..3c16eb2c 100644
      let secondary = if row.focused {
          Style::default()
              .fg(palette.overlay0)
-@@ -421,10 +448,7 @@ pub(super) fn render_agent_row(
+@@ -421,10 +453,7 @@ pub(super) fn render_agent_row(
      } else {
          Style::default().fg(palette.overlay0)
      };
@@ -562,7 +567,7 @@ index 76ded330..fa2a26e8 100644
  }
  
 +#[test]
-+fn agents_whose_prompt_holds_typed_text_show_a_filled_mauve_icon_unless_busy() {
++fn agents_whose_prompt_holds_typed_text_show_a_filled_mauve_icon_even_while_busy() {
 +    let mut state = sidebar_tabs_state(1, 1);
 +    let snapshot = state.snapshot.as_mut().expect("snapshot");
 +    snapshot.agents = [
@@ -607,7 +612,7 @@ index 76ded330..fa2a26e8 100644
 +
 +    assert_eq!(icon_cell("idle"), ("●".to_owned(), palette.mauve));
 +    assert_eq!(icon_cell("done").1, palette.mauve);
-+    assert_eq!(icon_cell("busy").1, palette.yellow);
++    assert_eq!(icon_cell("busy").1, palette.mauve);
 +    assert_eq!(icon_cell("empty").1, status_color(AgentStatus::Idle, palette));
 +}
 +
@@ -630,7 +635,7 @@ index 76ded330..fa2a26e8 100644
  }
 +
 +#[test]
-+fn tabs_whose_prompt_holds_typed_text_turn_mauve_unless_busy() {
++fn tabs_whose_prompt_holds_typed_text_turn_mauve_even_while_running() {
 +    let mut state = sidebar_tabs_state(4, 1);
 +    let mut projected = state.snapshot.as_deref().expect("snapshot").clone();
 +    for (tab, (status, activity)) in projected.tabs.iter_mut().zip([
@@ -654,9 +659,9 @@ index 76ded330..fa2a26e8 100644
 +    let palette = &state.config.palette;
 +
 +    assert_eq!(icon_color("name1"), palette.mauve);
-+    assert_eq!(icon_color("name2"), palette.yellow);
++    assert_eq!(icon_color("name2"), palette.mauve);
 +    assert_eq!(icon_color("name3"), palette.mauve);
-+    assert_eq!(icon_color("name4"), palette.yellow);
++    assert_eq!(icon_color("name4"), palette.mauve);
 +}
 +
 +#[test]
