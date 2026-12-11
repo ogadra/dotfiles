@@ -124,6 +124,7 @@ in
     );
     ".claude/scripts/orchestrator-gate.sh".source = shared + "/scripts/orchestrator-gate.sh";
     ".claude/scripts/orchestrator-lane.sh".source = shared + "/scripts/orchestrator-lane.sh";
+    ".claude/scripts/orchestrator-close.sh".source = shared + "/scripts/orchestrator-close.sh";
     ".claude/scripts/review-lanes.sh".source = shared + "/scripts/review-lanes.sh";
     ".claude/scripts/orchestrator-flag.sh".source = shared + "/scripts/orchestrator-flag.sh";
     ".claude/scripts/subagent-gate.sh".source = shared + "/scripts/subagent-gate.sh";
