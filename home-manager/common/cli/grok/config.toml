@@ -1,0 +1,35 @@
+[marketplace]
+default_skills_installs_purged = true
+official_marketplace_auto_installed = true
+
+[[marketplace.sources]]
+name = "xAI Official"
+git = "https://github.com/xai-org/plugin-marketplace.git"
+
+[ui]
+permission_mode = "always-approve"
+theme = "terminal"
+
+[permission]
+allow = @allow@
+deny = @deny@
+
+[features]
+terminal_theme = true
+telemetry = false
+
+[telemetry]
+trace_upload = false
+
+[diagnostics]
+error_reporting = false
+
+[memory_v2]
+enabled = false
+
+[compat.claude]
+agents = false
+hooks = false
+
+[privacy]
+privacy_banner_acked = "2026-12-11T03:13:33Z"

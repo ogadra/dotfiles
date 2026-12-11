@@ -51,44 +51,11 @@ let
         quoted = map (item: ''"${item}"'') items;
       in
       "[\n${lib.concatMapStrings (line: "  ${line},\n") (lib.init quoted)}  ${lib.last quoted}\n]";
-  # The pager reads this timestamp only from this file, so the dismissed privacy banner stays dismissed.
-  configToml = pkgs.writeText "grok-config.toml" ''
-    [marketplace]
-    default_skills_installs_purged = true
-    official_marketplace_auto_installed = true
-
-    [[marketplace.sources]]
-    name = "xAI Official"
-    git = "https://github.com/xai-org/plugin-marketplace.git"
-
-    [ui]
-    permission_mode = "always-approve"
-    theme = "terminal"
-
-    [permission]
-    allow = ${tomlStringList permissions.allow}
-    deny = ${tomlStringList permissions.deny}
-
-    [features]
-    terminal_theme = true
-    telemetry = false
-
-    [telemetry]
-    trace_upload = false
-
-    [diagnostics]
-    error_reporting = false
-
-    [memory_v2]
-    enabled = false
-
-    [compat.claude]
-    agents = false
-    hooks = false
-
-    [privacy]
-    privacy_banner_acked = "2026-12-11T03:13:33Z"
-  '';
+  # The pager reads this timestamp only from config.toml, so the dismissed privacy banner stays dismissed.
+  configToml = pkgs.replaceVars ./config.toml {
+    allow = tomlStringList permissions.allow;
+    deny = tomlStringList permissions.deny;
+  };
 in
 {
   imports = [ (shared + "/agents-skills.nix") ];
