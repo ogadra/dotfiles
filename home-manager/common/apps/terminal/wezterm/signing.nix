@@ -3,20 +3,7 @@ let
   identity = "Local Codesign";
   keychain = "$HOME/Library/Keychains/login.keychain-db";
 
-  certRequest = pkgs.writeText "local-codesign-req.cnf" ''
-    [req]
-    distinguished_name = dn
-    x509_extensions = v3
-    prompt = no
-
-    [dn]
-    CN = ${identity}
-
-    [v3]
-    basicConstraints = critical,CA:false
-    keyUsage = critical,digitalSignature
-    extendedKeyUsage = critical,codeSigning
-  '';
+  certRequest = pkgs.replaceVars ./local-codesign-req.cnf { inherit identity; };
 
   weztermWithoutApp = pkgs.symlinkJoin {
     name = "wezterm-without-app";
