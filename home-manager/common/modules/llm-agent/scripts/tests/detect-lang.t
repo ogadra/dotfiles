@@ -9,8 +9,8 @@ use Test::More;
 my $detect_lang = "$FindBin::Bin/../detect-lang.pl";
 
 sub detect {
-    my ($text) = @_;
-    my $pid = open3(my $in, my $out, my $err = gensym, 'perl', $detect_lang);
+    my ($text, @args) = @_;
+    my $pid = open3(my $in, my $out, my $err = gensym, 'perl', $detect_lang, @args);
     binmode $in, ':encoding(UTF-8)';
     print $in $text;
     close $in;
@@ -48,6 +48,31 @@ is_lang "The build passed on every profile.\n", 'en', 'English without Japanese 
 
 is_lang "PRを作りました。\nThe build passed on every profile.\n", 'ja en',
     'text mixing Japanese and English lines is both';
+
+sub is_majority {
+    my ($text, $lang, $name) = @_;
+    my ($status, $stdout, $stderr) = detect($text, '--majority');
+    subtest $name => sub {
+        is $status, 0, 'exits 0' or diag $stderr;
+        is $stdout, $lang, "prints $lang";
+    };
+}
+
+is_majority qq{Rows with neither a result nor an assignee come to 177 across 6 sheets.\n}
+          . qq{| 置き配コンパクト | 107 | No.116〜230, excluding the prep rows. |\n}
+          . qq{| 特典抽選検証 | 23 | No.4〜12 (registering) |\n}
+          . qq{- FC連携検証: all 28 rows are 上條's.\n}
+          . qq{The orch-sheet-count lane is finished.\n},
+    'en', 'with --majority, an English reply whose tables hold Japanese names is English';
+
+is_majority "PRを作りました。\nビルドは全プロファイルで通りました。\nThe build passed on every profile.\n", 'ja',
+    'with --majority, a Japanese reply quoting one English line is Japanese';
+
+is_majority "原因は `detect-lang` の出力です。表に日本語が入ると `ja en` を返します。\n"
+          . "home-manager/common/modules/llm-agent/scripts/japanese-gate.sh の判定を直しました。\n"
+          . "```\nlang=\$(detect-lang --majority)\nprintf 'Blocked: the reply is written in English.'\n```\n"
+          . "| No. | Sheet | Assignee |\n|---|---|---|\n| 352 | Tienda 基本検証 | 牧島 |\n",
+    'ja', 'with --majority, a Japanese reply with code, paths and an English table is Japanese';
 
 subtest 'text without prose fails' => sub {
     my ($status, undef, $stderr) = detect("v1.0.0\n");
