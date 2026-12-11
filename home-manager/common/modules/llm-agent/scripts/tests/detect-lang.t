@@ -9,8 +9,8 @@ use Test::More;
 my $detect_lang = "$FindBin::Bin/../detect-lang.pl";
 
 sub detect {
-    my ($text) = @_;
-    my $pid = open3(my $in, my $out, my $err = gensym, 'perl', $detect_lang);
+    my ($text, @args) = @_;
+    my $pid = open3(my $in, my $out, my $err = gensym, 'perl', $detect_lang, @args);
     binmode $in, ':encoding(UTF-8)';
     print $in $text;
     close $in;
@@ -48,6 +48,31 @@ is_lang "The build passed on every profile.\n", 'en', 'English without Japanese 
 
 is_lang "PRを作りました。\nThe build passed on every profile.\n", 'ja en',
     'text mixing Japanese and English lines is both';
+
+sub is_majority {
+    my ($text, $lang, $name) = @_;
+    my ($status, $stdout, $stderr) = detect($text, '--majority');
+    subtest $name => sub {
+        is $status, 0, 'exits 0' or diag $stderr;
+        is $stdout, $lang, "prints $lang";
+    };
+}
+
+is_majority qq{The table lists three items and their counts.\n}
+          . qq{| 項目甲 | 107 | The first value in the list. |\n}
+          . qq{| 項目乙 | 23 | The second value (pending) |\n}
+          . qq{- 項目丙: all 28 values are empty.\n}
+          . qq{The check is finished.\n},
+    'en', 'with --majority, an English reply whose tables hold Japanese names is English';
+
+is_majority "PRを作りました。\nビルドは全プロファイルで通りました。\nThe build passed on every profile.\n", 'ja',
+    'with --majority, a Japanese reply quoting one English line is Japanese';
+
+is_majority "原因は `command` の出力です。表に日本語が入ると `value` を返します。\n"
+          . "path/to/script.sh の判定を直しました。\n"
+          . "```\nvalue=\$(command --option)\nprintf 'This line is written in English.'\n```\n"
+          . "| No. | Name | Value |\n|---|---|---|\n| 1 | Alpha 項目 | 値 |\n",
+    'ja', 'with --majority, a Japanese reply with code, paths and an English table is Japanese';
 
 subtest 'text without prose fails' => sub {
     my ($status, undef, $stderr) = detect("v1.0.0\n");
