@@ -32,16 +32,14 @@ let
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
-  mergedConfig = pkgs.writeText "devin-config-fragment.json" (
-    builtins.toJSON {
-      hooks = hooksConfig.hooks;
-      permissions = import ./permissions.nix { inherit isucon; };
-      skip_workspace_trust = isucon;
-      deny_replace = isucon;
-      # Reading ~/.claude would add Claude Code's question rules beside Devin's, so the rules come from ~/.config/devin and the skills from ~/.agents/skills
-      read_config_from.claude = false;
-    }
-  );
+  # Reading ~/.claude would add Claude Code's question rules beside Devin's, so the rules come from ~/.config/devin and the skills from ~/.agents/skills
+  mergedConfig = (pkgs.formats.json { }).generate "devin-config-fragment.json" {
+    hooks = hooksConfig.hooks;
+    permissions = import ./permissions.nix { inherit isucon; };
+    skip_workspace_trust = isucon;
+    deny_replace = isucon;
+    read_config_from.claude = false;
+  };
 in
 {
   imports = [ (shared + "/agents-skills.nix") ];

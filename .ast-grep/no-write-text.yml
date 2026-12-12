@@ -1,0 +1,7 @@
+id: no-write-text
+language: nix
+severity: error
+message: write the file content in its own file and point source at it, through pkgs.replaceVars when it needs Nix values
+rule:
+  kind: identifier
+  regex: ^writeText$

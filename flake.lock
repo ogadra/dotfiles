@@ -100,6 +100,23 @@
         "type": "github"
       }
     },
+    "grok-build": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1790701029,
+        "narHash": "sha256-oyB1NIBKljHDIqMhvwX8j401L79z8kYaOXP0rS+lymk=",
+        "owner": "xai-org",
+        "repo": "grok-build",
+        "rev": "2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xai-org",
+        "repo": "grok-build",
+        "rev": "2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+        "type": "github"
+      }
+    },
     "harfbuzz": {
       "flake": false,
       "locked": {
@@ -162,11 +179,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796604418,
-        "narHash": "sha256-1zBbc8D1ZU+CZdwH2yO8e3rYrkAj2EnI3JDThr9qYpU=",
+        "lastModified": 1796951918,
+        "narHash": "sha256-0ThEGATk7lA6i6XuNk+7shuDdQKscnc73Q73aaS7zh0=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "3d1aa2959243879016500dbbb65276a96a1f0155",
+        "rev": "3c86edb22294daf3848ca9a86b0577276c52abb1",
         "type": "github"
       },
       "original": {
@@ -347,6 +364,7 @@
     },
     "root": {
       "inputs": {
+        "grok-build": "grok-build",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",

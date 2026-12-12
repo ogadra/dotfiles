@@ -23,14 +23,14 @@ if [ "${1:-}" = --release ]; then
   exit 0
 fi
 
-# devin spawns hooks from its `devin acp` worker, so the -p flag sits several ancestors up; check the args of every agent layer, not just the first
+# A hook worker's argv omits -p, so walk every agent layer and skip a print session
 agent_args() {
   local pid=$PPID comm
   while [ "${pid:-0}" -gt 1 ]; do
     comm=$(ps -o comm= -p "$pid" | sed 's|.*/||; s/^-//')
     case "$comm" in
     sh | bash | zsh | dash | fish) pid=$(ps -o ppid= -p "$pid" | tr -d ' ') ;;
-    devin | .devin-wrapped | claude)
+    devin | .devin-wrapped | claude | grok | .grok-wrapped | agent | .agent-wrapped)
       ps -o args= -p "$pid"
       pid=$(ps -o ppid= -p "$pid" | tr -d ' ')
       ;;

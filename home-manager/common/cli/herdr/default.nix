@@ -33,16 +33,10 @@ let
   '';
 
   # Fed to the remote sh over stdin, so it picks the body by the remote's own OS
-  remoteLoad = pkgs.writeText "herdr-remote-load" ''
-    case "$(uname)" in
-    Darwin)
-    ${darwinLoad}
-      ;;
-    *)
-    ${linuxLoad "awk"}
-      ;;
-    esac
-  '';
+  remoteLoad = pkgs.replaceVars ./remote-load.sh {
+    inherit darwinLoad;
+    linuxLoad = linuxLoad "awk";
+  };
 
   # Rebuilds the active pane's ssh invocation without its remote command; `dest` prints the destination, `exec CMD` runs CMD there
   sshRun = pkgs.writeShellScript "herdr-ssh-run" ''

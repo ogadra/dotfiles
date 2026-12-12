@@ -14,10 +14,9 @@ let
           ./patches/codex-status-line-used-limits.patch
         ];
       });
-  codex-config = pkgs.writeText "ogadra.config.toml" (builtins.readFile ./ogadra.config.toml);
   codex-config-python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
   merge-codex-config = pkgs.writeShellScript "merge-codex-config" ''
-    ${codex-config-python}/bin/python ${./merge-config.py} ${codex-config} "$HOME/.codex/ogadra.config.toml"
+    ${codex-config-python}/bin/python ${./merge-config.py} ${./ogadra.config.toml} "$HOME/.codex/ogadra.config.toml"
   '';
   codex-wrapper = pkgs.writeShellScriptBin "codex" ''
     set -euo pipefail
