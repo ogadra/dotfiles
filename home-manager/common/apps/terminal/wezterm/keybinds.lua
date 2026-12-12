@@ -79,7 +79,8 @@ config.keys = {
 
   -- Line Edit
   { key = 'k', mods = 'CTRL', action = act.SendKey { key = 'k', mods = 'CTRL' } },
-  { key = 'u', mods = 'CTRL', action = act.Nop },
+  -- Ctrl+U reaches the app so Emacs unix-line-discard works. herdr does not bind this chord.
+  { key = 'u', mods = 'CTRL', action = act.SendKey { key = 'u', mods = 'CTRL' } },
 
   -- Pane Split (delegated to herdr)
   { key = 'd', mods = '@mod@', action = herdr('%') },

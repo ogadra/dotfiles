@@ -100,6 +100,23 @@
         "type": "github"
       }
     },
+    "grok-build": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1790701029,
+        "narHash": "sha256-oyB1NIBKljHDIqMhvwX8j401L79z8kYaOXP0rS+lymk=",
+        "owner": "xai-org",
+        "repo": "grok-build",
+        "rev": "2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "xai-org",
+        "repo": "grok-build",
+        "rev": "2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8",
+        "type": "github"
+      }
+    },
     "harfbuzz": {
       "flake": false,
       "locked": {
@@ -347,6 +364,7 @@
     },
     "root": {
       "inputs": {
+        "grok-build": "grok-build",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
         "nix-darwin": "nix-darwin",

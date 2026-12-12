@@ -1,6 +1,6 @@
-# Routes `agent` calls to whichever agent CLI spawned the caller (CLAUDECODE marks Claude Code, CODEX_THREAD_ID marks Codex, CHISEL_SESSION_DB marks Devin, earlier ones win when nested).
+# Routes `agent` calls to whichever agent CLI spawned the caller (CLAUDECODE marks Claude Code, CODEX_THREAD_ID marks Codex, CHISEL_SESSION_DB marks Devin, GROK_AGENT=1 marks Grok, earlier ones win when nested).
 agent() {
-    if [[ -n $CLAUDECODE || (-z $CODEX_THREAD_ID && -z $CHISEL_SESSION_DB) ]]; then
+    if [[ -n $CLAUDECODE || (-z $CODEX_THREAD_ID && -z $CHISEL_SESSION_DB && $GROK_AGENT != 1) ]]; then
         command claude "$@"
         return
     fi
@@ -36,6 +36,35 @@ agent() {
         local ret=$?
         [[ -n $schema_file ]] && command rm -f -- "$schema_file"
         return $ret
+    fi
+    # Reached only when GROK_AGENT=1 and the Claude, Codex, and Devin markers are unset.
+    if [[ -z $CHISEL_SESSION_DB ]]; then
+        # grok -p takes the prompt as the option value; --json-schema prints a wrapper and stdout is the structuredOutput object.
+        local -a args
+        local schema grok_ret jq_ret
+        while (($#)); do
+            case $1 in
+                --json-schema)
+                    schema=$2
+                    args+=("$1" "$2")
+                    shift
+                    (($#)) && shift
+                    ;;
+                *)
+                    args+=("$1")
+                    shift
+                    ;;
+            esac
+        done
+        # GROK_AGENT=1 marks this shell, and the CLI also reads that variable as an agent name.
+        if [[ -n $schema ]]; then
+            env -u GROK_AGENT grok "${args[@]}" | command jq -e '.structuredOutput'
+            grok_ret=${pipestatus[1]} jq_ret=${pipestatus[2]}
+            [[ $grok_ret -eq 0 ]] || return $grok_ret
+            return $jq_ret
+        fi
+        env -u GROK_AGENT grok "${args[@]}"
+        return
     fi
     # `devin -p` has no --json-schema flag, so the schema is folded into the -p prompt
     local -a args

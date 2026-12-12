@@ -22,6 +22,10 @@
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
     };
+    grok-build = {
+      url = "github:xai-org/grok-build/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8";
+      flake = false;
+    };
     nix-takt = {
       url = "github:ogadra/nix-takt";
     };

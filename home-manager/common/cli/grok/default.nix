@@ -7,22 +7,25 @@
 }:
 let
   shared = ../../modules/llm-agent;
-  system = pkgs.stdenv.hostPlatform.system;
-  grok-unwrapped = inputs.llm-agents.packages.${system}.grok;
+  # Pager 1.0.45 from grok-build 2bdd1d6 (2026-09-29), so emacs-keys.patch can apply.
+  grok-unwrapped = pkgs.callPackage ./package.nix { src = inputs.grok-build; };
   grok = pkgs.symlinkJoin {
     name = "grok-wrapped";
     paths = [ grok-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
+    # 1 is truthy: any value other than 0/false/off/no/empty skips the launch-time self-update.
     postBuild = ''
       wrapProgram $out/bin/grok \
         --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.grok/config/.gitconfig}"' \
         --set-default GIT_CONFIG_SYSTEM /dev/null \
         --set CO_AUTHOR "Grok <304785771+grokkybara[bot]@users.noreply.github.com>" \
+        --set GROK_DISABLE_AUTOUPDATER 1 \
         ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
       wrapProgram $out/bin/agent \
         --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.grok/config/.gitconfig}"' \
         --set-default GIT_CONFIG_SYSTEM /dev/null \
         --set CO_AUTHOR "Grok <304785771+grokkybara[bot]@users.noreply.github.com>" \
+        --set GROK_DISABLE_AUTOUPDATER 1 \
         ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
     '';
   };
