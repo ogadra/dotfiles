@@ -33,6 +33,7 @@ in
   "cascade-merge/SKILL.md" = ./skills/cascade-merge/SKILL.md;
   "grill-me" = ./skills/grill-me;
   "import-skill/SKILL.md" = ./skills/import-skill/SKILL.md;
+  "merge/SKILL.md" = ./skills/merge/SKILL.md;
   "pr-create/SKILL.md" = ./skills/pr-create/SKILL.md;
   "review/SKILL.md" = ./skills/review/SKILL.md;
   "review/policies/absolute-rules.md" = ./skills/review/policies/absolute-rules.md;
