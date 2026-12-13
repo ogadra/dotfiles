@@ -33,3 +33,11 @@ hooks = false
 
 [privacy]
 privacy_banner_acked = "2026-12-11T03:13:33Z"
+
+# Context, weekly credit use, session cost, and model. Same segments as the Claude status line.
+[ui.status_line]
+type = "command"
+command = "bash $HOME/.grok/scripts/statusline.sh"
+padding = 2
+# Idle reread of the credits log, in seconds. Each prompt fetches billing, and this picks the new weekly percent up while the session sits idle.
+refresh_interval = 30
