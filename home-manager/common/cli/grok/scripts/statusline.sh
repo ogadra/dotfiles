@@ -5,13 +5,11 @@ input=$(cat)
 
 model=$(jq -r '.model.display_name // .model.id // ""' <<<"$input")
 effort=$(jq -r '.effort.level // ""' <<<"$input")
-ctx_pct=$(jq -r '.context_window.used_percentage // empty' <<<"$input")
 session_cost=$(jq -r '.cost.total_cost_usd // empty' <<<"$input")
 trigger=$(jq -r '.trigger // empty' <<<"$input")
 
 RESET=$'\033[0m'
 MODEL_COLOR=$'\033[93m'
-USAGE_COLOR=$'\033[33m'
 LIMIT_COLOR=$'\033[36m'
 META_COLOR=$'\033[37m'
 SEPARATOR_COLOR=$'\033[2m'
@@ -68,10 +66,6 @@ read_billing_line() {
 billing=$(read_billing_line || true)
 
 parts=()
-
-if [ -n "$ctx_pct" ]; then
-  parts+=("$(colorize "$USAGE_COLOR" "$(printf 'Context %.0f%% used' "$ctx_pct")")")
-fi
 
 if [ -n "$billing" ]; then
   pct=$(jq -r '.ctx.config.creditUsagePercent // empty' <<<"$billing")

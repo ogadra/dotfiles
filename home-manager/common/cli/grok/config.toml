@@ -34,7 +34,7 @@ hooks = false
 [privacy]
 privacy_banner_acked = "2026-12-11T03:13:33Z"
 
-# Context, weekly credit use, session cost, and model. Same segments as the Claude status line.
+# Weekly credit use, session cost, and model. The shortcuts bar already shows context percent.
 [ui.status_line]
 type = "command"
 command = "bash $HOME/.grok/scripts/statusline.sh"
