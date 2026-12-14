@@ -15,53 +15,53 @@ let
         ];
       });
   codex-config-python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
-  merge-codex-config = pkgs.writeShellScript "merge-codex-config" ''
-    ${codex-config-python}/bin/python ${./merge-config.py} ${./ogadra.config.toml} "$HOME/.codex/ogadra.config.toml"
-  '';
-  codex-wrapper = pkgs.writeShellScriptBin "codex" ''
-    set -euo pipefail
-
-    export PATH="${
-      lib.makeBinPath [
-        pkgs.bash
-        pkgs.git
-        pkgs.jq
-        pkgs.mpv
-        inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.ccusage
+  merge-codex-config = pkgs.writeShellScript "merge-codex-config" (
+    builtins.replaceStrings [ "@codex-config-python@" "@merge-config@" "@ogadra-config@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (codex-config-python)
+        (./merge-config.py)
+        (./ogadra.config.toml)
       ]
-    }:$PATH"
-    export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.codex/config/.gitconfig}"
-    export GIT_CONFIG_SYSTEM="''${GIT_CONFIG_SYSTEM:-/dev/null}"
-    export CO_AUTHOR="Codex <199175422+chatgpt-codex-connector[bot]@users.noreply.github.com>"
-    ${lib.optionalString (!isucon) "export HK_PROFILE=llm-agent"}
-
-    case "''${1-}" in
-      ""|exec|e|review|resume|archive|unarchive|fork|sandbox)
-        exec ${codex-unwrapped}/bin/codex --profile ogadra "$@"
-        ;;
-      mcp)
-        exec ${codex-unwrapped}/bin/codex --profile ogadra "$@"
-        ;;
-      debug)
-        if [ "''${2-}" = "prompt-input" ]; then
-          exec ${codex-unwrapped}/bin/codex --profile ogadra "$@"
-        fi
-        exec ${codex-unwrapped}/bin/codex "$@"
-        ;;
-      *)
-        exec ${codex-unwrapped}/bin/codex "$@"
-        ;;
-    esac
-  '';
+    ) (builtins.readFile ./merge-codex-config.sh)
+  );
+  codex-wrapper = pkgs.writeShellScriptBin "codex" (
+    builtins.replaceStrings [ "@binPath@" "@hkProfile@" "@codex-unwrapped@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (lib.makeBinPath [
+          pkgs.bash
+          pkgs.git
+          pkgs.jq
+          pkgs.mpv
+          inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.ccusage
+        ])
+        (lib.optionalString (!isucon) "export HK_PROFILE=llm-agent")
+        (codex-unwrapped)
+      ]
+    ) (builtins.readFile ./codex.sh)
+  );
   # Codex applies updatedInput only alongside permissionDecision allow, which rtk's hook output leaves out
-  rtk-hook = pkgs.writeShellScript "codex-rtk-hook" ''
-    ${pkgs.bash}/bin/bash ${shared + "/scripts/rtk-hook.sh"} \
-      | ${pkgs.jq}/bin/jq -c 'if .hookSpecificOutput.updatedInput then .hookSpecificOutput.permissionDecision = "allow" else . end'
-  '';
-  block-herdr-workspace-hook = pkgs.writeShellScript "codex-block-herdr-workspace-hook" ''
-    ${pkgs.jq}/bin/jq -r '.tool_input.command // ""' \
-      | ${pkgs.bash}/bin/bash ${shared + "/scripts/block-herdr-workspace.sh"}
-  '';
+  rtk-hook = pkgs.writeShellScript "codex-rtk-hook" (
+    builtins.replaceStrings [ "@bash@" "@rtk-hook@" "@jq@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.bash)
+        (shared + "/scripts/rtk-hook.sh")
+        (pkgs.jq)
+      ]
+    ) (builtins.readFile ./codex-rtk-hook.sh)
+  );
+  block-herdr-workspace-hook = pkgs.writeShellScript "codex-block-herdr-workspace-hook" (
+    builtins.replaceStrings [ "@jq@" "@bash@" "@block-herdr-workspace@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.jq)
+        (pkgs.bash)
+        (shared + "/scripts/block-herdr-workspace.sh")
+      ]
+    ) (builtins.readFile ./codex-block-herdr-workspace-hook.sh)
+  );
   hooksJson = builtins.toJSON {
     hooks.PreToolUse = [
       {
@@ -108,11 +108,15 @@ in
   };
 
   home.activation = {
-    writeCodexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-      ${merge-codex-config}
-    '';
-    enableCodexRemoteControl = lib.hm.dag.entryAfter [ "writeCodexConfig" ] ''
-      ${codex}/bin/codex app-server daemon enable-remote-control >/dev/null
-    '';
+    writeCodexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
+      builtins.replaceStrings [ "@merge-codex-config@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (merge-codex-config)
+      ]) (builtins.readFile ./writeCodexConfig.sh)
+    );
+    enableCodexRemoteControl = lib.hm.dag.entryAfter [ "writeCodexConfig" ] (
+      builtins.replaceStrings [ "@codex@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (codex)
+      ]) (builtins.readFile ./enableCodexRemoteControl.sh)
+    );
   };
 }

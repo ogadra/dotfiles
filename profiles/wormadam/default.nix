@@ -3,8 +3,10 @@
   networking.hostName = "wormadam";
   nix.settings.cores = 6;
 
-  system.activationScripts.postActivation.text = ''
-    ${config.nix.package}/bin/nix-collect-garbage --delete-older-than 1d
-    /usr/bin/pmset -a disablesleep 1
-  '';
+  system.activationScripts.postActivation.text = builtins.replaceStrings [ "@nixPackage@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.nix.package)
+    ]
+  ) (builtins.readFile ./post-activation.sh);
 }

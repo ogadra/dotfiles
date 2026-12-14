@@ -97,7 +97,6 @@ else
 fi
 
 if [ "$(printf '%s' "$advisory" | jq 'length')" -gt 0 ]; then
-  echo "pr-body.sh: ${pass}パス目なので次の指摘は通す。" >&2
   printf '%s\n' "$advisory" >&2
 fi
 

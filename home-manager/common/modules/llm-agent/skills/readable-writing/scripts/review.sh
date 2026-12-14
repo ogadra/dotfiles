@@ -123,7 +123,6 @@ run_reviewer() {
         fi
         [ "$attempt" -lt "$attempts" ] || return 1
         delay=$((5 * attempt ** 2))
-        echo "review.sh: $key failed ($attempt/$attempts), retrying in ${delay}s" >&2
         sleep "$delay"
         attempt=$((attempt + 1))
     done
