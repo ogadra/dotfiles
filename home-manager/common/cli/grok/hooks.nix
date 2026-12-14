@@ -65,6 +65,7 @@ in
     ".grok/scripts/send-text.sh".source = shared + "/scripts/send-text.sh";
     ".grok/scripts/rtk-hook.sh".source = shared + "/scripts/rtk-hook.sh";
     ".grok/scripts/rtk-merge.sh".source = ./scripts/rtk-merge.sh;
+    ".grok/scripts/statusline.sh".source = ./scripts/statusline.sh;
     ".grok/scripts/herdr-name-tab.sh".source = shared + "/scripts/herdr-name-tab.sh";
     ".grok/scripts/block-herdr-workspace.sh".source = shared + "/scripts/block-herdr-workspace.sh";
     ".grok/scripts/ensure-trailing-newline.sh".source = shared + "/scripts/ensure-trailing-newline.sh";
