@@ -8,6 +8,11 @@
       failPattern = null;
       package = { pkgs, ... }: pkgs.emacs-pgtk;
     };
-    aarch64-darwin.package = { pkgs, ... }: pkgs.emacs-macport;
+    aarch64-darwin = {
+      app = "Emacs.app";
+      args = [ ];
+      failPattern = null;
+      package = { pkgs, ... }: pkgs.emacs-macport;
+    };
   };
 }

@@ -22,6 +22,8 @@ from lib.gui_apps import (
     flake_url,
     job_from_json,
     job_json,
+    make_app_target,
+    make_archive_target,
     make_job,
     make_lock,
     make_pin,
@@ -250,14 +252,31 @@ class NameTest(unittest.TestCase):
         }
         with self.assertRaises(ValueError):
             parse_spec(CHROME, body)
-        launch_body = {
+        launch_body: dict[str, object] = {
             "kind": "launch",
             "bin": "chrome",
             "args": [],
             "failPattern": "",
+            "app": None,
+            "format": None,
+            "url": None,
+            "sha256": None,
         }
         with self.assertRaises(ValueError):
             parse_spec(CHROME, {"locks": [], "files": [], "targets": {"x86_64-linux": launch_body}})
+        previous = {
+            "kind": "launch",
+            "bin": "chrome",
+            "args": ["--no-sandbox"],
+            "failPattern": None,
+        }
+        parsed = parse_spec(
+            CHROME, {"locks": [], "files": [], "targets": {"x86_64-linux": previous}}
+        )
+        target = parsed["targets"][0]
+        self.assertEqual(target["bin"], "chrome")
+        self.assertIsNone(target["app"])
+        self.assertIsNone(target["format"])
 
 
 class ExprTest(unittest.TestCase):
@@ -305,7 +324,19 @@ class ExprTest(unittest.TestCase):
 
     def test_build_expr_rejects_a_path_outside_the_repo(self) -> None:
         with self.assertRaises(ValueError):
-            make_job("asyar", "../gui.nix", LINUX, "asyar", (), None, (_lock("nixpkgs"),))
+            make_job(
+                "asyar",
+                "../gui.nix",
+                LINUX,
+                "asyar",
+                (),
+                None,
+                (_lock("nixpkgs"),),
+                None,
+                None,
+                None,
+                None,
+            )
 
 
 class ChangeSelectionTest(unittest.TestCase):
@@ -367,7 +398,7 @@ class ChangeSelectionTest(unittest.TestCase):
         self.assertIn("chrome: 1", lines)
         self.assertIn("discord: unchanged", lines)
 
-    def test_a_darwin_only_version_change_does_not_launch(self) -> None:
+    def test_a_compare_target_does_not_launch(self) -> None:
         lines, jobs = report_for(
             {CHROME: chrome_spec()},
             {CHROME: chrome_spec()},
@@ -377,6 +408,49 @@ class ChangeSelectionTest(unittest.TestCase):
         )
         self.assertEqual(jobs, ())
         self.assertIn("chrome-macos: 1 -> 2", lines)
+
+    def test_a_darwin_archive_version_change_launches(self) -> None:
+        path = "home-manager/common/apps/alt-tab/gui.nix"
+        spec = make_spec(path, (), (), (archive(DARWIN, "AltTab.app"),))
+        lines, jobs = report_for(
+            {path: spec},
+            {path: spec},
+            gui_differs={path: True},
+            versions={"alt-tab": ("11.11.0", "11.12.0")},
+        )
+        self.assertEqual([job["name"] for job in jobs], ["alt-tab"])
+        job = jobs[0]
+        self.assertEqual(job["system"], DARWIN)
+        self.assertEqual(job["os"], "macos-latest")
+        self.assertEqual(job["app"], "AltTab.app")
+        self.assertEqual(job["format"], "zip")
+        self.assertEqual(job["url"], "https://example.com/AltTab.zip")
+        self.assertIsNone(job["bin"])
+        self.assertEqual(job["locks"], ())
+        self.assertIn("alt-tab: 11.11.0 -> 11.12.0", lines)
+
+    def test_a_darwin_package_version_change_launches_beside_linux(self) -> None:
+        spec = make_spec(
+            CHROME,
+            ("nixpkgs",),
+            (),
+            (
+                launch(LINUX, "google-chrome-stable", ELECTRON),
+                make_app_target(DARWIN, "Google Chrome.app", (), None),
+            ),
+        )
+        _, jobs = report_for(
+            {CHROME: spec},
+            {CHROME: spec},
+            gui_differs={CHROME: False},
+            head_pins=nixpkgs_at(REV_B, NAR_B),
+            versions={"chrome": ("1", "1"), "chrome-macos": ("1", "2")},
+        )
+        self.assertEqual([job["name"] for job in jobs], ["chrome-macos"])
+        self.assertEqual(jobs[0]["os"], "macos-latest")
+        self.assertEqual(jobs[0]["app"], "Google Chrome.app")
+        self.assertIsNone(jobs[0]["format"])
+        self.assertEqual(jobs[0]["locks"][0]["rev"], REV_B)
 
     def test_discord_uses_its_own_lock_and_fail_pattern(self) -> None:
         head_pins = both_pins()
@@ -493,6 +567,13 @@ class RepoFilesTest(unittest.TestCase):
         password = (ROOT / PASSWORD).read_text(encoding="utf-8")
         self.assertNotIn("bin =", password)
         self.assertNotIn("version", password)
+        exempt = {
+            "home-manager/common/apps/obs/gui.nix",
+            "home-manager/common/apps/spotify/gui.nix",
+        }
+        for path in found - exempt:
+            text = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn('app = "', text)
         rancher = (ROOT / "home-manager/common/apps/rancher-desktop/default.nix").read_text(
             encoding="utf-8"
         )
@@ -553,7 +634,31 @@ def _job(
     rev: str = REV_A,
     nar_hash: str = NAR_A,
 ) -> Job:
-    return make_job(name, path, LINUX, bin_name, args, fail, (_lock(lock, rev, nar_hash),))
+    return make_job(
+        name,
+        path,
+        LINUX,
+        bin_name,
+        args,
+        fail,
+        (_lock(lock, rev, nar_hash),),
+        None,
+        None,
+        None,
+        None,
+    )
+
+
+def archive(system: str, app: str) -> Target:
+    return make_archive_target(
+        system,
+        app,
+        "zip",
+        "https://example.com/AltTab.zip",
+        "ab" * 32,
+        (),
+        None,
+    )
 
 
 if __name__ == "__main__":

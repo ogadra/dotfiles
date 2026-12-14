@@ -7,12 +7,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from lib.app_start import start_app
+from lib.darwin_app import bundle_executable, extract_app, fetchurl_expr, stage_bundle
 from lib.gui_apps import (
+    DARWIN,
     GUI_PATH,
+    LINUX,
     LOCKS,
     App,
     Choice,
@@ -31,6 +36,7 @@ from lib.gui_apps import (
 )
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
+NETWORK_ERROR = re.compile(r"unable to download|curl error|networking issues")
 HELPER = "lib/gui-app.nix"
 
 
@@ -129,25 +135,58 @@ def compare_command() -> None:
 def run_command() -> None:
     job = job_from_env()
     seconds = required_seconds()
-    out = nix_build(build_expr(job, Path.cwd()))
-    binary = Path(out) / "bin" / job["bin"]
-    if not binary.is_file():
-        raise RuntimeError(f"missing {binary}")
     home = Path(tempfile.mkdtemp(prefix="app-start-home-"))
     runtime = Path(tempfile.mkdtemp(prefix="app-start-runtime-"))
     runtime.chmod(0o700)
+    work = Path(tempfile.mkdtemp(prefix="app-start-work-"))
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["XDG_RUNTIME_DIR"] = str(runtime)
-    env["LIBGL_ALWAYS_SOFTWARE"] = "1"
-    env.pop("WAYLAND_DISPLAY", None)
-    command = ["xvfb-run", "-a", "dbus-run-session", "--", str(binary), *job["args"]]
-    print(" ".join(command))
     try:
+        command = launch_command(job, work, env)
+        print(" ".join(command))
         print(start_app(command, seconds, job["fail_pattern"], env))
     finally:
         shutil.rmtree(home)
         shutil.rmtree(runtime)
+        shutil.rmtree(work)
+
+
+def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
+    if job["system"] == LINUX:
+        if job["bin"] is None:
+            raise RuntimeError(f"{job['name']} has no bin")
+        env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+        env.pop("WAYLAND_DISPLAY", None)
+        out = nix_build(build_expr(job, Path.cwd()))
+        binary = Path(out) / "bin" / job["bin"]
+        if not binary.is_file():
+            raise RuntimeError(f"missing {binary}")
+        return ["xvfb-run", "-a", "dbus-run-session", "--", str(binary), *job["args"]]
+    if job["system"] != DARWIN:
+        raise RuntimeError(f"unsupported system {job['system']}")
+    if job["app"] is None:
+        raise RuntimeError(f"{job['name']} has no app")
+    source = darwin_bundle(job, work)
+    staged = stage_bundle(source, work / "stage")
+    return [str(bundle_executable(staged)), *job["args"]]
+
+
+def darwin_bundle(job: Job, work: Path) -> Path:
+    if job["app"] is None:
+        raise RuntimeError(f"{job['name']} has no app")
+    if job["format"] is None:
+        if job["url"] is not None or job["sha256"] is not None:
+            raise RuntimeError(f"{job['name']} archive fields are incomplete")
+        out = nix_build(build_expr(job, Path.cwd()))
+        bundle = Path(out) / "Applications" / job["app"]
+        if not bundle.is_dir():
+            raise RuntimeError(f"missing {bundle}")
+        return bundle
+    if job["url"] is None or job["sha256"] is None:
+        raise RuntimeError(f"{job['name']} archive fields are incomplete")
+    archive = Path(nix_build(fetchurl_expr(job["url"], job["sha256"])))
+    return extract_app(archive, job["format"], job["app"], work / "extract")
 
 
 def eval_versions(
@@ -270,14 +309,27 @@ def _file_paths(head_specs: dict[str, Spec], base_specs: dict[str, Spec | None])
     return tuple(sorted(found))
 
 
+def run_retry(
+    command: list[str], sleep: Callable[[float], None]
+) -> subprocess.CompletedProcess[str]:
+    result: subprocess.CompletedProcess[str] | None = None
+    for attempt in range(4):
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True, encoding="utf-8"
+        )
+        if result.returncode == 0:
+            return result
+        output = result.stderr + result.stdout
+        if attempt == 3 or NETWORK_ERROR.search(output) is None:
+            return result
+        sleep(30 * 2**attempt)
+    if result is None:
+        raise RuntimeError("retry did not run")
+    return result
+
+
 def nix_json(expr: str) -> dict[str, Any]:
-    result = subprocess.run(
-        ["nix", "eval", "--impure", "--json", "--expr", expr],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-    )
+    result = run_retry(["nix", "eval", "--impure", "--json", "--expr", expr], time.sleep)
     if result.returncode != 0:
         raise RuntimeError(
             f"nix eval failed with exit {result.returncode}: {result.stderr.strip()}"
@@ -294,12 +346,9 @@ def nix_json(expr: str) -> dict[str, Any]:
 
 
 def nix_build(expr: str) -> str:
-    result = subprocess.run(
+    result = run_retry(
         ["nix", "build", "--impure", "--no-link", "--print-out-paths", "--expr", expr],
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
+        time.sleep,
     )
     if result.returncode != 0:
         raise RuntimeError(

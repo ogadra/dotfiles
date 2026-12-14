@@ -14,6 +14,11 @@ in
       failPattern = null;
       package = wezterm;
     };
-    aarch64-darwin.package = wezterm;
+    aarch64-darwin = {
+      app = "WezTerm.app";
+      args = [ ];
+      failPattern = null;
+      package = wezterm;
+    };
   };
 }

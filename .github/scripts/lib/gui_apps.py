@@ -6,7 +6,9 @@ from typing import Any, Literal, TypedDict
 from urllib.parse import quote
 
 REV = re.compile(r"^[0-9a-f]{40}$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 NAR = re.compile(r"^sha256-[A-Za-z0-9+/]+={0,2}$")
+FORMATS = frozenset({"zip", "dmg", "pkg"})
 GITHUB_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 PART = re.compile(r"^[A-Za-z0-9._-]+$")
 GUI_PATH = re.compile(r"^home-manager/common/apps(?:/[A-Za-z0-9._-]+)+/gui\.nix$")
@@ -14,7 +16,21 @@ LOCKS = ("nixpkgs", "nixpkgs-discord")
 LINUX = "x86_64-linux"
 DARWIN = "aarch64-darwin"
 SYSTEMS = (LINUX, DARWIN)
-_JOB_KEYS = {"name", "path", "system", "bin", "args", "failPattern", "locks"}
+OS = {LINUX: "ubuntu-latest", DARWIN: "macos-latest"}
+_JOB_KEYS = {
+    "name",
+    "path",
+    "system",
+    "os",
+    "bin",
+    "args",
+    "failPattern",
+    "app",
+    "format",
+    "url",
+    "sha256",
+    "locks",
+}
 _LOCK_KEYS = {"name", "owner", "repo", "rev", "narHash"}
 Action = Literal["unchanged", "eval"]
 Pin = TypedDict("Pin", {"owner": str, "repo": str, "rev": str, "nar_hash": str})
@@ -26,6 +42,10 @@ Target = TypedDict(
         "bin": str | None,
         "args": tuple[str, ...],
         "fail_pattern": str | None,
+        "app": str | None,
+        "format": str | None,
+        "url": str | None,
+        "sha256": str | None,
     },
 )
 Spec = TypedDict(
@@ -49,6 +69,10 @@ App = TypedDict(
         "bin": str | None,
         "args": tuple[str, ...],
         "fail_pattern": str | None,
+        "app": str | None,
+        "format": str | None,
+        "url": str | None,
+        "sha256": str | None,
     },
 )
 Choice = TypedDict("Choice", {"app": App, "action": Action, "base_from_head": bool})
@@ -59,9 +83,14 @@ Job = TypedDict(
         "name": str,
         "path": str,
         "system": str,
-        "bin": str,
+        "os": str,
+        "bin": str | None,
         "args": tuple[str, ...],
         "fail_pattern": str | None,
+        "app": str | None,
+        "format": str | None,
+        "url": str | None,
+        "sha256": str | None,
         "locks": tuple[Lock, ...],
     },
 )
@@ -82,27 +111,25 @@ def make_target(
     args: tuple[str, ...],
     fail_pattern: str | None,
 ) -> Target:
-    if system not in SYSTEMS:
-        raise ValueError(f"unsupported system {system}")
-    if any(arg == "" for arg in args):
-        raise ValueError("args must be non-empty strings")
-    if kind == "launch":
-        if bin_name is None or bin_name == "":
-            raise ValueError("launch bin must be non-empty")
-        if fail_pattern == "":
-            raise ValueError("failPattern must be a non-empty string or null")
-        return {
-            "system": system,
-            "kind": kind,
-            "bin": bin_name,
-            "args": args,
-            "fail_pattern": fail_pattern,
-        }
-    if kind != "compare":
-        raise ValueError(f"unknown kind {kind}")
-    if bin_name is not None or args != () or fail_pattern is not None:
-        raise ValueError("compare target has launch fields")
-    return {"system": system, "kind": kind, "bin": None, "args": (), "fail_pattern": None}
+    return _target(system, kind, bin_name, args, fail_pattern, None, None, None, None)
+
+
+def make_app_target(
+    system: str, app: str, args: tuple[str, ...], fail_pattern: str | None
+) -> Target:
+    return _target(system, "launch", None, args, fail_pattern, app, None, None, None)
+
+
+def make_archive_target(
+    system: str,
+    app: str,
+    archive_format: str,
+    url: str,
+    sha256: str,
+    args: tuple[str, ...],
+    fail_pattern: str | None,
+) -> Target:
+    return _target(system, "launch", None, args, fail_pattern, app, archive_format, url, sha256)
 
 
 def make_spec(
@@ -136,17 +163,23 @@ def make_job(
     name: str,
     path: str,
     system: str,
-    bin_name: str,
+    bin_name: str | None,
     args: tuple[str, ...],
     fail_pattern: str | None,
     locks: tuple[Lock, ...],
+    app: str | None,
+    archive_format: str | None,
+    url: str | None,
+    sha256: str | None,
 ) -> Job:
-    if name == "" or bin_name == "":
-        raise ValueError("launch job name and bin must be non-empty")
+    if name == "":
+        raise ValueError("launch job name must be non-empty")
     if GUI_PATH.fullmatch(path) is None or _dotdot(path):
         raise ValueError(f"{name} path is {path}")
-    if system != LINUX:
+    os_name = OS.get(system)
+    if os_name is None:
         raise ValueError(f"{name} system is {system}")
+    _launch_fields(name, system, bin_name, app, archive_format, url, sha256)
     if any(arg == "" for arg in args):
         raise ValueError(f"{name} has an empty arg")
     if fail_pattern == "":
@@ -158,9 +191,14 @@ def make_job(
         "name": name,
         "path": path,
         "system": system,
+        "os": os_name,
         "bin": bin_name,
         "args": args,
         "fail_pattern": fail_pattern,
+        "app": app,
+        "format": archive_format,
+        "url": url,
+        "sha256": sha256,
         "locks": locks,
     }
 
@@ -170,9 +208,14 @@ def job_json(job: Job) -> dict[str, object]:
         "name": job["name"],
         "path": job["path"],
         "system": job["system"],
+        "os": job["os"],
         "bin": job["bin"],
         "args": list(job["args"]),
         "failPattern": job["fail_pattern"],
+        "app": job["app"],
+        "format": job["format"],
+        "url": job["url"],
+        "sha256": job["sha256"],
         "locks": [
             {
                 "name": item["name"],
@@ -244,10 +287,6 @@ def display_targets(spec: Spec) -> tuple[App, ...]:
     if len(systems) != len(set(systems)):
         raise ValueError(f"{spec['path']} repeats a system")
     launches = [target for target in spec["targets"] if target["kind"] == "launch"]
-    if len(launches) > 1:
-        raise ValueError(f"{spec['path']} has more than one launch target")
-    if launches and launches[0]["system"] != LINUX:
-        raise ValueError(f"{spec['path']} launches on {launches[0]['system']}")
     directory = Path(spec["path"]).parent.name
     names = _names(directory, spec["targets"], launches)
     if len(set(names.values())) != len(names):
@@ -326,9 +365,7 @@ def changed_launches(
         lines.append(f"{target['name']}: {base_version} -> {head_version}")
         if target["kind"] != "launch":
             continue
-        if target["bin"] is None:
-            raise ValueError(f"{target['name']} has no bin")
-        launches.append(_launch_job(target, target["bin"], head_pins))
+        launches.append(_launch_job(target, head_pins))
     lines.sort()
     launches.sort(key=lambda job: job["name"])
     return tuple(lines), tuple(launches)
@@ -410,15 +447,125 @@ def job_from_json(data: Mapping[str, Any]) -> Job:
     locks = data.get("locks")
     if not isinstance(locks, list):
         raise ValueError("APP_JOB locks must be a list")
+    system = _require_str(data, "system")
+    os_name = OS.get(system)
+    if os_name is None or data.get("os") != os_name:
+        raise ValueError(f"APP_JOB os does not match {system}")
     return make_job(
         _require_str(data, "name"),
         _require_str(data, "path"),
-        _require_str(data, "system"),
-        _require_str(data, "bin"),
+        system,
+        _nullable_str(data, "bin", "APP_JOB"),
         tuple(args),
         fail_pattern,
         tuple(_lock(item) for item in locks),
+        _nullable_str(data, "app", "APP_JOB"),
+        _nullable_str(data, "format", "APP_JOB"),
+        _nullable_str(data, "url", "APP_JOB"),
+        _nullable_str(data, "sha256", "APP_JOB"),
     )
+
+
+def _target(
+    system: str,
+    kind: str,
+    bin_name: str | None,
+    args: tuple[str, ...],
+    fail_pattern: str | None,
+    app: str | None,
+    archive_format: str | None,
+    url: str | None,
+    sha256: str | None,
+) -> Target:
+    if system not in SYSTEMS:
+        raise ValueError(f"unsupported system {system}")
+    if any(arg == "" for arg in args):
+        raise ValueError("args must be non-empty strings")
+    if kind == "compare":
+        if (
+            args != ()
+            or bin_name is not None
+            or fail_pattern is not None
+            or app is not None
+            or archive_format is not None
+            or url is not None
+            or sha256 is not None
+        ):
+            raise ValueError("compare target has launch fields")
+        return {
+            "system": system,
+            "kind": kind,
+            "bin": None,
+            "args": (),
+            "fail_pattern": None,
+            "app": None,
+            "format": None,
+            "url": None,
+            "sha256": None,
+        }
+    if kind != "launch":
+        raise ValueError(f"unknown kind {kind}")
+    if fail_pattern == "":
+        raise ValueError("failPattern must be a non-empty string or null")
+    _launch_shape("launch", system, bin_name, app, archive_format, url, sha256)
+    return {
+        "system": system,
+        "kind": kind,
+        "bin": bin_name,
+        "args": args,
+        "fail_pattern": fail_pattern,
+        "app": app,
+        "format": archive_format,
+        "url": url,
+        "sha256": sha256,
+    }
+
+
+def _launch_fields(
+    name: str,
+    system: str,
+    bin_name: str | None,
+    app: str | None,
+    archive_format: str | None,
+    url: str | None,
+    sha256: str | None,
+) -> None:
+    _launch_shape(name, system, bin_name, app, archive_format, url, sha256)
+
+
+def _launch_shape(
+    label: str,
+    system: str,
+    bin_name: str | None,
+    app: str | None,
+    archive_format: str | None,
+    url: str | None,
+    sha256: str | None,
+) -> None:
+    if system == LINUX:
+        if bin_name is None or bin_name == "":
+            raise ValueError(f"{label} bin must be non-empty")
+        if app is not None or archive_format is not None or url is not None or sha256 is not None:
+            raise ValueError(f"{label} has darwin fields")
+        return
+    if system != DARWIN:
+        raise ValueError(f"{label} system is {system}")
+    if bin_name is not None:
+        raise ValueError(f"{label} has a bin")
+    if app is None or app == "":
+        raise ValueError(f"{label} app must be non-empty")
+    _archive(label, archive_format, url, sha256)
+
+
+def _archive(label: str, archive_format: str | None, url: str | None, sha256: str | None) -> None:
+    if archive_format is None and url is None and sha256 is None:
+        return
+    if archive_format not in FORMATS:
+        raise ValueError(f"{label} format is {archive_format}")
+    if url is None or not url.startswith("https://") or len(url) <= len("https://"):
+        raise ValueError(f"{label} url must be an https URL")
+    if sha256 is None or SHA256.fullmatch(sha256) is None:
+        raise ValueError(f"{label} sha256 must be 64 hex characters")
 
 
 def _decide(
@@ -460,15 +607,19 @@ def _decide(
 def _names(directory: str, targets: tuple[Target, ...], launches: list[Target]) -> dict[str, str]:
     if len(targets) == 1:
         return {targets[0]["system"]: directory}
-    names: dict[str, str] = {}
-    if launches:
-        names[launches[0]["system"]] = directory
-        rest = [target for target in targets if target["kind"] != "launch"]
+    linux_launches = [target for target in launches if target["system"] == LINUX]
+    if len(linux_launches) == 1:
+        primary: str | None = LINUX
+    elif len(launches) == 1:
+        primary = launches[0]["system"]
     else:
-        rest = list(targets)
-    for target in rest:
-        names[target["system"]] = _side_name(directory, target["system"])
-    return names
+        primary = None
+    return {
+        target["system"]: directory
+        if target["system"] == primary
+        else _side_name(directory, target["system"])
+        for target in targets
+    }
 
 
 def _side_name(directory: str, system: str) -> str:
@@ -490,10 +641,14 @@ def _named_app(spec: Spec, target: Target, name: str) -> App:
         "bin": target["bin"],
         "args": target["args"],
         "fail_pattern": target["fail_pattern"],
+        "app": target["app"],
+        "format": target["format"],
+        "url": target["url"],
+        "sha256": target["sha256"],
     }
 
 
-def _launch_job(target: App, bin_name: str, head_pins: Mapping[str, Pin]) -> Job:
+def _launch_job(target: App, head_pins: Mapping[str, Pin]) -> Job:
     locks: list[Lock] = []
     for name in target["locks"]:
         pin = head_pins.get(name)
@@ -504,10 +659,14 @@ def _launch_job(target: App, bin_name: str, head_pins: Mapping[str, Pin]) -> Job
         target["name"],
         target["path"],
         target["system"],
-        bin_name,
+        target["bin"],
         target["args"],
         target["fail_pattern"],
         tuple(locks),
+        target["app"],
+        target["format"],
+        target["url"],
+        target["sha256"],
     )
 
 
@@ -599,7 +758,9 @@ def _parse_target(path: str, system: Any, body: Any) -> Target:
         return make_target(system, "compare", None, (), None)
     if kind != "launch":
         raise ValueError(f"{where} kind is {kind!r}")
-    if set(body) != {"kind", "bin", "args", "failPattern"}:
+    required = {"kind", "bin", "args", "failPattern"}
+    optional = {"app", "format", "url", "sha256"}
+    if not required <= set(body) or not set(body) <= required | optional:
         raise ValueError(f"{where} has unexpected keys")
     args = body.get("args")
     if not isinstance(args, list) or not all(isinstance(item, str) for item in args):
@@ -607,10 +768,17 @@ def _parse_target(path: str, system: Any, body: Any) -> Target:
     fail_pattern = body.get("failPattern")
     if fail_pattern is not None and not isinstance(fail_pattern, str):
         raise ValueError(f"{where} failPattern must be a string or null")
-    bin_name = body.get("bin")
-    if not isinstance(bin_name, str):
-        raise ValueError(f"{where} bin must be a string")
-    return make_target(system, "launch", bin_name, tuple(args), fail_pattern)
+    return _target(
+        system,
+        "launch",
+        _nullable_str(body, "bin", where),
+        tuple(args),
+        fail_pattern,
+        _absent_str(body, "app", where),
+        _absent_str(body, "format", where),
+        _absent_str(body, "url", where),
+        _absent_str(body, "sha256", where),
+    )
 
 
 def _lock(item: Any) -> Lock:
@@ -634,6 +802,23 @@ def _strings(value: Any, label: str) -> tuple[str, ...]:
     ):
         raise ValueError(f"{label} must be a list of non-empty strings")
     return tuple(value)
+
+
+def _absent_str(data: Mapping[str, Any], key: str, label: str) -> str | None:
+    if key not in data:
+        return None
+    return _nullable_str(data, key, label)
+
+
+def _nullable_str(data: Mapping[str, Any], key: str, label: str) -> str | None:
+    if key not in data:
+        raise ValueError(f"{label} {key} is missing")
+    value = data[key]
+    if value is None:
+        return None
+    if not isinstance(value, str) or value == "":
+        raise ValueError(f"{label} {key} must be a string or null")
+    return value
 
 
 def _require_str(data: Mapping[str, Any], key: str) -> str:

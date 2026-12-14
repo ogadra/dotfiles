@@ -1,3 +1,6 @@
+let
+  version = "0.0.424";
+in
 {
   locks = [ "nixpkgs-discord" ];
   files = [ ];
@@ -17,6 +20,14 @@
           config.allowUnfree = true;
         }).discord;
     };
-    aarch64-darwin.version = "0.0.424";
+    aarch64-darwin = {
+      inherit version;
+      app = "Discord.app";
+      args = [ ];
+      failPattern = null;
+      format = "dmg";
+      url = "https://stable.dl2.discordapp.net/distro/app/stable/osx/universal/${version}/Discord.dmg";
+      sha256 = "38617824808249eecce6377d6e467936bf695f62662dbcf372e95c930a7b7e4d";
+    };
   };
 }

@@ -14,6 +14,11 @@ in
       failPattern = null;
       package = asyar;
     };
-    aarch64-darwin.package = asyar;
+    aarch64-darwin = {
+      app = "asyar.app";
+      args = [ ];
+      failPattern = null;
+      package = asyar;
+    };
   };
 }

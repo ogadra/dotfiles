@@ -1,12 +1,18 @@
 import os
+import plistlib
+import subprocess
 import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
+import gui_app_versions
 from check_app_start import main
 from lib.app_start import start_app
+from lib.darwin_app import bundle_executable, extract_app, fetchurl_expr
 
 
 class StartAppTest(unittest.TestCase):
@@ -55,6 +61,76 @@ class StartAppTest(unittest.TestCase):
                 return
             time.sleep(0.05)
         self.fail(f"{pid} is still running")
+
+
+class RetryTest(unittest.TestCase):
+    def test_a_network_failure_waits_and_retries(self) -> None:
+        result, sleeps = self._run([_failed("unable to download"), _ok()])
+        self.assertEqual(result.returncode, 0)
+        self.assertEqual(sleeps, [30])
+
+    def test_a_build_error_does_not_retry(self) -> None:
+        result, sleeps = self._run([_failed("attribute missing")])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(sleeps, [])
+
+    def test_the_last_network_failure_stops_after_three_waits(self) -> None:
+        result, sleeps = self._run([_failed("curl error") for _ in range(4)])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(sleeps, [30, 60, 120])
+
+    def _run(
+        self, results: list[subprocess.CompletedProcess[str]]
+    ) -> tuple[subprocess.CompletedProcess[str], list[float]]:
+        pending = iter(results)
+        sleeps: list[float] = []
+
+        def fake_run(*_args: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+            return next(pending)
+
+        with patch("gui_app_versions.subprocess.run", fake_run):
+            result = gui_app_versions.run_retry(["nix", "build"], sleeps.append)
+        return result, sleeps
+
+
+class DarwinBundleTest(unittest.TestCase):
+    def test_fetchurl_expr_quotes_the_url_and_hash(self) -> None:
+        expr = fetchurl_expr("https://example.com/a.zip", "ab" * 32)
+        self.assertIn('url = "https://example.com/a.zip";', expr)
+        self.assertIn(f'sha256 = "{"ab" * 32}";', expr)
+
+    def test_bundle_executable_reads_the_plist(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            app = Path(directory) / "AltTab.app"
+            macos = app / "Contents" / "MacOS"
+            macos.mkdir(parents=True)
+            (macos / "AltTab").write_text("", encoding="utf-8")
+            (app / "Contents" / "Info.plist").write_bytes(
+                plistlib.dumps({"CFBundleExecutable": "AltTab"}, fmt=plistlib.FMT_XML)
+            )
+            self.assertEqual(bundle_executable(app), macos / "AltTab")
+            (app / "Contents" / "Info.plist").write_bytes(plistlib.dumps({}, fmt=plistlib.FMT_XML))
+            with self.assertRaises(RuntimeError):
+                bundle_executable(app)
+
+    def test_zip_extracts_the_named_app(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "AltTab.zip"
+            with zipfile.ZipFile(archive, "w") as handle:
+                handle.writestr("AltTab.app/Contents/Info.plist", "x")
+            found = extract_app(archive, "zip", "AltTab.app", root / "out")
+            self.assertTrue((found / "Contents" / "Info.plist").is_file())
+            with self.assertRaises(RuntimeError):
+                extract_app(archive, "tar", "AltTab.app", root / "other")
+
+
+def _failed(stderr: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(["nix"], 1, "", stderr)
+
+
+def _ok() -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(["nix"], 0, "/nix/store/x", "")
 
 
 if __name__ == "__main__":

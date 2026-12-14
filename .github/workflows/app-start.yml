@@ -10,6 +10,7 @@ on:
       - .github/scripts/check_app_start.py
       - .github/scripts/lib/gui_apps.py
       - .github/scripts/lib/app_start.py
+      - .github/scripts/lib/darwin_app.py
       - .github/scripts/tests/test_gui_apps.py
       - .github/scripts/tests/test_app_start.py
       - lib/gui-app.nix
@@ -38,7 +39,7 @@ jobs:
   launch:
     needs: compare
     if: needs.compare.outputs.matrix != '[]'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -50,7 +51,8 @@ jobs:
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
         with:
           determinate: false
-      - run: |
+      - if: matrix.os == 'ubuntu-latest'
+        run: |
           if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi

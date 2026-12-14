@@ -8,8 +8,8 @@
 let
   gui = import ./gui.nix;
   version = gui.targets.aarch64-darwin.version;
-  dmgUrl = "https://stable.dl2.discordapp.net/distro/app/stable/osx/universal/${version}/Discord.dmg";
-  dmgSha256 = "38617824808249eecce6377d6e467936bf695f62662dbcf372e95c930a7b7e4d";
+  dmgUrl = gui.targets.aarch64-darwin.url;
+  dmgSha256 = gui.targets.aarch64-darwin.sha256;
 in
 {
   home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [

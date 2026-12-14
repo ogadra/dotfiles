@@ -11,9 +11,6 @@ rec {
         else
           throw "${rel} targets must be an attribute set";
       described = builtins.mapAttrs (describeTarget rel) targets;
-      launchSystems = builtins.filter (system: described.${system}.kind == "launch") (
-        builtins.attrNames described
-      );
     in
     if builtins.length locks != distinct locks then
       throw "${rel} locks has a duplicate"
@@ -21,10 +18,6 @@ rec {
       throw "${rel} files has a duplicate"
     else if targets == { } then
       throw "${rel} needs a target"
-    else if builtins.length launchSystems > 1 then
-      throw "${rel} has more than one launch target"
-    else if launchSystems != [ ] && builtins.head launchSystems != "x86_64-linux" then
-      throw "${rel} launches on ${builtins.head launchSystems}"
     else
       {
         inherit locks files;
@@ -62,14 +55,69 @@ rec {
         else if builtins.isFunction target.package == false then
           throw "${where} package must be a function"
         else
-          {
-            kind = "launch";
-            bin = nonEmpty where "bin" target.bin;
-            args = stringList "${where} args" target.args;
-            failPattern = optionalString where "failPattern" target.failPattern;
-          }
+          launchRecord (nonEmpty where "bin" target.bin) (stringList "${where} args" target.args) (
+            optionalString
+              where
+              "failPattern"
+              target.failPattern
+          ) null null null null
       else
         throw "${where} needs args, failPattern, and package"
+    else if target ? app && target ? package then
+      if target ? args && target ? failPattern then
+        let
+          extra = unexpected [
+            "app"
+            "args"
+            "failPattern"
+            "package"
+          ];
+        in
+        if extra != [ ] then
+          throw "${where} has unexpected ${builtins.head extra}"
+        else if builtins.isFunction target.package == false then
+          throw "${where} package must be a function"
+        else
+          launchRecord null (stringList "${where} args" target.args) (optionalString where "failPattern"
+            target.failPattern
+          ) (nonEmpty where "app" target.app) null null null
+      else
+        throw "${where} needs args, failPattern, and package"
+    else if target ? format then
+      if
+        target ? version
+        && target ? app
+        && target ? args
+        && target ? failPattern
+        && target ? url
+        && target ? sha256
+      then
+        let
+          extra = unexpected [
+            "version"
+            "app"
+            "args"
+            "failPattern"
+            "format"
+            "url"
+            "sha256"
+          ];
+        in
+        if extra != [ ] then
+          throw "${where} has unexpected ${builtins.head extra}"
+        else if
+          (builtins.isString target.version && target.version != "") || builtins.isFunction target.version
+        then
+          launchRecord null (stringList "${where} args" target.args)
+            (optionalString where "failPattern" target.failPattern)
+            (nonEmpty where "app" target.app)
+            (archiveFormat where target.format)
+            (httpsUrl where target.url)
+            (hexSha256 where target.sha256)
+        else
+          throw "${where} version must be a non-empty string or a function"
+      else
+        throw "${where} needs version, app, args, failPattern, url, and sha256"
     else if target ? package then
       let
         extra = unexpected [ "package" ];
@@ -81,17 +129,7 @@ rec {
       else
         { kind = "compare"; }
     else if target ? version then
-      let
-        extra = unexpected [ "version" ];
-      in
-      if extra != [ ] then
-        throw "${where} has unexpected ${builtins.head extra}"
-      else if builtins.isString target.version && target.version != "" then
-        { kind = "compare"; }
-      else if builtins.isFunction target.version then
-        { kind = "compare"; }
-      else
-        throw "${where} version must be a non-empty string or a function"
+      throw "${where} needs app, format, url, and sha256"
     else
       throw "${where} needs bin, package, or version";
 
@@ -128,6 +166,46 @@ rec {
       target.package { inherit pkgs inputs; }
     else
       throw "targets.${system} has no package";
+
+  launchRecord = bin: args: failPattern: app: format: url: sha256: {
+    kind = "launch";
+    inherit
+      bin
+      args
+      failPattern
+      app
+      format
+      url
+      sha256
+      ;
+  };
+
+  archiveFormat =
+    where: value:
+    if
+      builtins.elem value [
+        "zip"
+        "dmg"
+        "pkg"
+      ]
+    then
+      value
+    else
+      throw "${where} format must be zip, dmg, or pkg";
+
+  httpsUrl =
+    where: value:
+    if builtins.isString value && builtins.match "https://.+" value != null then
+      value
+    else
+      throw "${where} url must be an https URL";
+
+  hexSha256 =
+    where: value:
+    if builtins.isString value && builtins.match "[0-9a-f]{64}" value != null then
+      value
+    else
+      throw "${where} sha256 must be 64 hex characters";
 
   distinct =
     items:

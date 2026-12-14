@@ -15,6 +15,11 @@ in
       failPattern = null;
       package = chrome;
     };
-    aarch64-darwin.package = chrome;
+    aarch64-darwin = {
+      app = "Google Chrome.app";
+      args = [ ];
+      failPattern = null;
+      package = chrome;
+    };
   };
 }

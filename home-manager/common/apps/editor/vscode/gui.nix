@@ -16,6 +16,11 @@ in
       failPattern = null;
       package = vscode;
     };
-    aarch64-darwin.package = vscode;
+    aarch64-darwin = {
+      app = "Visual Studio Code.app";
+      args = [ ];
+      failPattern = null;
+      package = vscode;
+    };
   };
 }
