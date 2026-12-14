@@ -3,32 +3,21 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import quote
 
 REV = re.compile(r"^[0-9a-f]{40}$")
 NAR = re.compile(r"^sha256-[A-Za-z0-9+/]+={0,2}$")
 GITHUB_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
-NIX_VERSION = re.compile(r'(?m)^[ \t]*version[ \t]*=[ \t]*"([^"]*)"[ \t]*;[ \t]*$')
-JSON_VERSION = re.compile(r'"version"[ \t]*:[ \t]*"([^"]*)"')
+PART = re.compile(r"^[A-Za-z0-9._-]+$")
+GUI_PATH = re.compile(r"^home-manager/common/apps(?:/[A-Za-z0-9._-]+)+/gui\.nix$")
 LOCKS = ("nixpkgs", "nixpkgs-discord")
 LINUX = "x86_64-linux"
 DARWIN = "aarch64-darwin"
-_SYSTEM_ATTR = {LINUX: "linux", DARWIN: "darwin"}
-ELECTRON = ("--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage")
-_JOB_KEYS = {
-    "name",
-    "owner",
-    "repo",
-    "rev",
-    "narHash",
-    "system",
-    "bin",
-    "args",
-    "failPattern",
-    "attr",
-    "package",
-}
+SYSTEMS = (LINUX, DARWIN)
+_JOB_KEYS = {"name", "path", "system", "bin", "args", "failPattern", "locks"}
+_LOCK_KEYS = {"name", "owner", "repo", "rev", "narHash"}
+Action = Literal["unchanged", "eval"]
 
 
 @dataclass(frozen=True)
@@ -46,191 +35,141 @@ class Pin:
 
 
 @dataclass(frozen=True)
-class Launch:
-    bin: str
-    args: tuple[str, ...]
-    fail_pattern: str
-
-
-@dataclass(frozen=True)
-class FileApp:
-    name: str
-    path: str
-    kind: str
-    lock: str | None
-    package: str | None
-    launch: Launch | None
-
-
-@dataclass(frozen=True)
-class NixApp:
-    name: str
-    lock: str
-    system: str
-    attr: str
-    launch: Launch | None
-
-
-@dataclass(frozen=True)
-class LaunchJob:
+class LockPin:
     name: str
     owner: str
     repo: str
     rev: str
     nar_hash: str
-    system: str
-    attr: str | None
-    package: str | None
-    bin: str
-    args: tuple[str, ...]
-    fail_pattern: str
 
     def __post_init__(self) -> None:
-        if self.name == "" or self.bin == "":
-            raise ValueError("launch job name and bin must be non-empty")
+        if self.name not in LOCKS:
+            raise ValueError(f"unknown lock {self.name}")
         _github_name(self.owner, "owner")
         _github_name(self.repo, "repo")
         _rev(self.rev)
         _nar(self.nar_hash)
+
+    def pin(self) -> Pin:
+        return Pin(self.owner, self.repo, self.rev, self.nar_hash)
+
+
+@dataclass(frozen=True)
+class TargetSpec:
+    system: str
+    kind: str
+    bin: str | None
+    args: tuple[str, ...]
+    fail_pattern: str | None
+
+    def __post_init__(self) -> None:
+        if self.system not in SYSTEMS:
+            raise ValueError(f"unsupported system {self.system}")
+        if any(arg == "" for arg in self.args):
+            raise ValueError("args must be non-empty strings")
+        if self.kind == "launch":
+            if self.bin is None or self.bin == "":
+                raise ValueError("launch bin must be non-empty")
+            if self.fail_pattern == "":
+                raise ValueError("failPattern must be a non-empty string or null")
+            return
+        if self.kind != "compare":
+            raise ValueError(f"unknown kind {self.kind}")
+        if self.bin is not None or self.args != () or self.fail_pattern is not None:
+            raise ValueError("compare target has launch fields")
+
+
+@dataclass(frozen=True)
+class AppSpec:
+    path: str
+    locks: tuple[str, ...]
+    files: tuple[str, ...]
+    targets: tuple[TargetSpec, ...]
+
+    def __post_init__(self) -> None:
+        if GUI_PATH.fullmatch(self.path) is None or _dotdot(self.path):
+            raise ValueError(f"gui.nix path is {self.path}")
+        _unique(self.locks, f"{self.path} locks")
+        for lock in self.locks:
+            if lock not in LOCKS:
+                raise ValueError(f"{self.path} lock is {lock}")
+        _unique(self.files, f"{self.path} files")
+        for file in self.files:
+            _repo_file(file)
+        if not self.targets:
+            raise ValueError(f"{self.path} needs a target")
+
+
+@dataclass(frozen=True)
+class AppTarget:
+    name: str
+    path: str
+    system: str
+    kind: str
+    locks: tuple[str, ...]
+    files: tuple[str, ...]
+    bin: str | None
+    args: tuple[str, ...]
+    fail_pattern: str | None
+
+
+@dataclass(frozen=True)
+class Decision:
+    target: AppTarget
+    action: Action
+    base_from_head: bool
+
+
+@dataclass(frozen=True)
+class LaunchJob:
+    name: str
+    path: str
+    system: str
+    bin: str
+    args: tuple[str, ...]
+    fail_pattern: str | None
+    locks: tuple[LockPin, ...]
+
+    def __post_init__(self) -> None:
+        if self.name == "" or self.bin == "":
+            raise ValueError("launch job name and bin must be non-empty")
+        if GUI_PATH.fullmatch(self.path) is None or _dotdot(self.path):
+            raise ValueError(f"{self.name} path is {self.path}")
         if self.system != LINUX:
             raise ValueError(f"{self.name} system is {self.system}")
-        if (self.attr is None) == (self.package is None):
-            raise ValueError(f"{self.name} needs exactly one of attr or package")
-        if self.attr == "" or self.package == "":
-            raise ValueError(f"{self.name} has an empty attr or package")
+        if any(arg == "" for arg in self.args):
+            raise ValueError(f"{self.name} has an empty arg")
+        if self.fail_pattern == "":
+            raise ValueError(f"{self.name} failPattern must be a non-empty string or null")
+        names = [item.name for item in self.locks]
+        if len(names) != len(set(names)):
+            raise ValueError(f"{self.name} has duplicate locks")
 
     def to_json(self) -> dict[str, object]:
-        body: dict[str, object] = {
+        return {
             "name": self.name,
-            "owner": self.owner,
-            "repo": self.repo,
-            "rev": self.rev,
-            "narHash": self.nar_hash,
+            "path": self.path,
             "system": self.system,
             "bin": self.bin,
             "args": list(self.args),
             "failPattern": self.fail_pattern,
+            "locks": [
+                {
+                    "name": item.name,
+                    "owner": item.owner,
+                    "repo": item.repo,
+                    "rev": item.rev,
+                    "narHash": item.nar_hash,
+                }
+                for item in self.locks
+            ],
         }
-        if self.attr is not None:
-            body["attr"] = self.attr
-        if self.package is not None:
-            body["package"] = self.package
-        return body
 
 
 @dataclass(frozen=True)
 class Report:
     lines: tuple[str, ...]
     launches: tuple[LaunchJob, ...]
-
-
-FILE_APPS = (
-    FileApp("alt-tab", "home-manager/common/apps/alt-tab/default.nix", "nix", None, None, None),
-    FileApp("dbeaver", "home-manager/common/apps/dbeaver/default.nix", "nix", None, None, None),
-    FileApp(
-        "hammerspoon", "home-manager/common/apps/hammerspoon/default.nix", "nix", None, None, None
-    ),
-    FileApp("karabiner", "home-manager/common/apps/karabiner/default.nix", "nix", None, None, None),
-    FileApp("macskk", "home-manager/common/apps/macskk/default.nix", "nix", None, None, None),
-    FileApp("mos", "home-manager/common/apps/mos/default.nix", "nix", None, None, None),
-    FileApp(
-        "rancher-desktop",
-        "home-manager/common/apps/rancher-desktop/default.nix",
-        "nix",
-        None,
-        None,
-        None,
-    ),
-    FileApp("shottr", "home-manager/common/apps/shottr/default.nix", "nix", None, None, None),
-    FileApp(
-        "discord-macos", "home-manager/common/apps/discord/default.nix", "nix", None, None, None
-    ),
-    FileApp(
-        "espanso-macos", "home-manager/common/apps/espanso/default.nix", "nix", None, None, None
-    ),
-    FileApp(
-        "asyar",
-        "home-manager/common/apps/asyar/manifest.json",
-        "json",
-        "nixpkgs",
-        "home-manager/common/apps/asyar/package.nix",
-        Launch("asyar", (), ""),
-    ),
-)
-
-NIX_APPS = (
-    NixApp(
-        "chrome", "nixpkgs", LINUX, "google-chrome", Launch("google-chrome-stable", ELECTRON, "")
-    ),
-    NixApp(
-        "discord", "nixpkgs-discord", LINUX, "discord", Launch("discord", ELECTRON, "fatal: Error:")
-    ),
-    NixApp("emacs", "nixpkgs", LINUX, "emacs-pgtk", Launch("emacs", (), "")),
-    NixApp("vscode", "nixpkgs", LINUX, "vscode", Launch("code", (*ELECTRON, "--wait"), "")),
-    NixApp("espanso", "nixpkgs", LINUX, "espanso", Launch("espanso", ("daemon",), "")),
-    NixApp("obs", "nixpkgs", LINUX, "obs-studio", Launch("obs", (), "")),
-    NixApp("spotify", "nixpkgs", LINUX, "spotify", Launch("spotify", ELECTRON, "")),
-    NixApp(
-        "wezterm",
-        "nixpkgs",
-        LINUX,
-        "wezterm",
-        Launch("wezterm", ("start", "--always-new-process"), ""),
-    ),
-    NixApp("chrome-macos", "nixpkgs", DARWIN, "google-chrome", None),
-    NixApp("emacs-macos", "nixpkgs", DARWIN, "emacs-macport", None),
-    NixApp("1password", "nixpkgs", DARWIN, "_1password-gui", None),
-)
-
-
-def _check_catalog() -> None:
-    names = [file_app.name for file_app in FILE_APPS] + [nix_app.name for nix_app in NIX_APPS]
-    if len(names) != len(set(names)):
-        raise RuntimeError(f"duplicate app names: {names}")
-    for file_app in FILE_APPS:
-        launches = file_app.launch is not None
-        if launches != (file_app.package is not None) or launches != (file_app.lock is not None):
-            raise RuntimeError(f"{file_app.name} launch fields disagree")
-        if file_app.lock is not None and file_app.lock not in LOCKS:
-            raise RuntimeError(f"{file_app.name} lock is {file_app.lock}")
-    for nix_app in NIX_APPS:
-        if nix_app.lock not in LOCKS:
-            raise RuntimeError(f"{nix_app.name} lock is {nix_app.lock}")
-        if nix_app.system not in _SYSTEM_ATTR:
-            raise RuntimeError(f"{nix_app.name} system is {nix_app.system}")
-        if nix_app.launch is not None and nix_app.system != LINUX:
-            raise RuntimeError(f"{nix_app.name} launches on {nix_app.system}")
-
-
-_check_catalog()
-
-
-def _rev(rev: str) -> None:
-    if REV.fullmatch(rev) is None:
-        raise ValueError(f"rev is not 40 hex characters: {rev}")
-
-
-def _nar(nar_hash: str) -> None:
-    if NAR.fullmatch(nar_hash) is None:
-        raise ValueError(f"narHash is not a sha256 SRI: {nar_hash}")
-
-
-def _github_name(value: str, label: str) -> None:
-    if GITHUB_NAME.fullmatch(value) is None:
-        raise ValueError(f"{label} is not a GitHub name: {value}")
-
-
-def file_version(text: str, kind: str) -> str:
-    found: list[str]
-    if kind == "nix":
-        found = NIX_VERSION.findall(text)
-    elif kind == "json":
-        found = JSON_VERSION.findall(text)
-    else:
-        raise ValueError(f"unknown version kind {kind}")
-    if len(found) != 1 or found[0] == "":
-        raise ValueError(f"expected one version, found {found!r}")
-    return found[0]
 
 
 def parse_pin(text: str, node: str) -> Pin:
@@ -268,33 +207,152 @@ def pins_differ(base: Mapping[str, Pin], head: Mapping[str, Pin]) -> bool:
     return False
 
 
+def parse_spec(path: str, data: Any) -> AppSpec:
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} description is not an object")
+    unknown = set(data) - {"locks", "files", "targets"}
+    if unknown:
+        raise ValueError(f"{path} has unknown keys: {sorted(unknown)}")
+    targets = data.get("targets")
+    if not isinstance(targets, dict) or not targets:
+        raise ValueError(f"{path} targets must be a non-empty object")
+    parsed = tuple(_parse_target(path, system, body) for system, body in targets.items())
+    return AppSpec(
+        path,
+        _strings(data.get("locks"), f"{path} locks"),
+        _strings(data.get("files"), f"{path} files"),
+        parsed,
+    )
+
+
+def display_targets(spec: AppSpec) -> tuple[AppTarget, ...]:
+    systems = [target.system for target in spec.targets]
+    if len(systems) != len(set(systems)):
+        raise ValueError(f"{spec.path} repeats a system")
+    launches = [target for target in spec.targets if target.kind == "launch"]
+    if len(launches) > 1:
+        raise ValueError(f"{spec.path} has more than one launch target")
+    if launches and launches[0].system != LINUX:
+        raise ValueError(f"{spec.path} launches on {launches[0].system}")
+    directory = Path(spec.path).parent.name
+    names = _names(directory, spec.targets, launches)
+    if len(set(names.values())) != len(names):
+        raise ValueError(f"{spec.path} has duplicate names")
+    return tuple(_app_target(spec, target, names[target.system]) for target in spec.targets)
+
+
+def decisions(
+    *,
+    head: Mapping[str, AppSpec],
+    base: Mapping[str, AppSpec | None],
+    gui_differs: Mapping[str, bool],
+    base_files: Mapping[str, str | None],
+    head_files: Mapping[str, str],
+    helper_differs: bool,
+    base_pins: Mapping[str, Pin],
+    head_pins: Mapping[str, Pin],
+) -> tuple[Decision, ...]:
+    named: list[AppTarget] = []
+    for spec in head.values():
+        named.extend(display_targets(spec))
+    _unique_names([target.name for target in named])
+    chosen: list[Decision] = []
+    for target in named:
+        chosen.append(
+            _decide(
+                target,
+                head=head,
+                base=base,
+                gui_differs=gui_differs,
+                base_files=base_files,
+                head_files=head_files,
+                helper_differs=helper_differs,
+                base_pins=base_pins,
+                head_pins=head_pins,
+            )
+        )
+    return tuple(chosen)
+
+
+def changed_launches(
+    *,
+    head: Mapping[str, AppSpec],
+    base: Mapping[str, AppSpec | None],
+    gui_differs: Mapping[str, bool],
+    base_files: Mapping[str, str | None],
+    head_files: Mapping[str, str],
+    helper_differs: bool,
+    base_pins: Mapping[str, Pin],
+    head_pins: Mapping[str, Pin],
+    versions: Mapping[str, tuple[str, str]],
+) -> Report:
+    lines: list[str] = []
+    launches: list[LaunchJob] = []
+    for decision in decisions(
+        head=head,
+        base=base,
+        gui_differs=gui_differs,
+        base_files=base_files,
+        head_files=head_files,
+        helper_differs=helper_differs,
+        base_pins=base_pins,
+        head_pins=head_pins,
+    ):
+        target = decision.target
+        if decision.action == "unchanged":
+            lines.append(f"{target.name}: unchanged")
+            continue
+        pair = versions.get(target.name)
+        if pair is None:
+            raise ValueError(f"missing versions for {target.name}")
+        base_version, head_version = pair
+        if base_version == "" or head_version == "":
+            raise ValueError(f"empty version for {target.name}")
+        if base_version == head_version:
+            lines.append(f"{target.name}: {head_version}")
+            continue
+        lines.append(f"{target.name}: {base_version} -> {head_version}")
+        if target.kind != "launch":
+            continue
+        if target.bin is None:
+            raise ValueError(f"{target.name} has no bin")
+        launches.append(_launch_job(target, target.bin, head_pins))
+    lines.sort()
+    launches.sort(key=lambda job: job.name)
+    return Report(tuple(lines), tuple(launches))
+
+
 def flake_url(pin: Pin) -> str:
     return f"github:{pin.owner}/{pin.repo}/{pin.rev}?narHash={quote(pin.nar_hash, safe='')}"
 
 
-def nix_string(value: str) -> str:
-    if "\n" in value or "${" in value or "\x00" in value:
-        raise ValueError(f"cannot embed {value!r} in a Nix string")
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
-
-def versions_expr(pin: Pin, apps: tuple[NixApp, ...]) -> str:
-    if not apps:
-        raise ValueError("versions_expr needs at least one app")
-    systems: list[str] = []
-    for app in apps:
-        if app.system not in systems:
-            systems.append(app.system)
-    bindings = "\n".join(_system_binding(system) for system in systems)
+def metadata_expr(root: Path, paths: tuple[str, ...]) -> str:
+    if not paths:
+        raise ValueError("metadata_expr needs at least one gui.nix")
     fields = "\n".join(
-        f"  {nix_string(app.name)} = {_system_attr(app.system)}.{nix_string(app.attr)}.version;"
-        for app in apps
+        "  "
+        + nix_string(path)
+        + " = gui.describe "
+        + nix_string(path)
+        + " "
+        + nix_path(_contained(root, path))
+        + ";"
+        for path in paths
     )
+    return f"let\n  gui = import {nix_path(root / 'lib/gui-app.nix')};\nin\n{{\n{fields}\n}}\n"
+
+
+def versions_expr(root: Path, targets: tuple[AppTarget, ...], pins: Mapping[str, Pin]) -> str:
+    if not targets:
+        raise ValueError("versions_expr needs at least one app")
+    _unique_names([target.name for target in targets])
+    used = _used_locks(targets, pins)
+    fields = "\n".join(_version_field(root, target) for target in targets)
     return (
         "let\n"
-        f"  flake = builtins.getFlake {nix_string(flake_url(pin))};\n"
-        f"{bindings}\n"
+        f"  gui = import {nix_path(root / 'lib/gui-app.nix')};\n"
+        f"  inputs = {_inputs_attr(pins, used)};\n"
+        f"{_pkgs_by_system()}\n"
         "in\n"
         "{\n"
         f"{fields}\n"
@@ -302,146 +360,24 @@ def versions_expr(pin: Pin, apps: tuple[NixApp, ...]) -> str:
     )
 
 
-def _system_attr(system: str) -> str:
-    attr = _SYSTEM_ATTR.get(system)
-    if attr is None:
-        raise ValueError(f"unsupported system {system}")
-    return attr
-
-
-def _system_binding(system: str) -> str:
-    attr = _system_attr(system)
-    return (
-        f"  {attr} = import flake.outPath {{\n"
-        f"    system = {nix_string(system)};\n"
-        "    config.allowUnfree = true;\n"
-        "  };"
-    )
-
-
-def _package_path(root: Path, relative: str) -> Path:
-    parts = Path(relative).parts
-    if relative.startswith("/") or ".." in parts:
-        raise ValueError(f"package path must stay in the repo: {relative}")
-    path = (root / relative).resolve()
-    root_resolved = root.resolve()
-    if path != root_resolved and root_resolved not in path.parents:
-        raise ValueError(f"package path must stay in the repo: {relative}")
-    if not path.is_file():
-        raise ValueError(f"missing {path}")
-    return path
-
-
-def nix_path(path: Path) -> str:
-    text = path.as_posix()
-    if not text.startswith("/") or '"' in text or "${" in text or "\n" in text:
-        raise ValueError(f"cannot embed path {text}")
-    return f"/. + {nix_string(text)}"
-
-
 def build_expr(job: LaunchJob, root: Path) -> str:
-    pin = Pin(job.owner, job.repo, job.rev, job.nar_hash)
-    if job.package is not None:
-        body = f"pkgs.callPackage ({nix_path(_package_path(root, job.package))}) {{ }}"
-    elif job.attr is not None:
-        body = f"pkgs.{nix_string(job.attr)}"
-    else:
-        raise ValueError(f"{job.name} needs exactly one of attr or package")
+    pins = {item.name: item.pin() for item in job.locks}
+    used = set(pins)
     return (
         "let\n"
-        f"  flake = builtins.getFlake {nix_string(flake_url(pin))};\n"
-        "  pkgs = import flake.outPath {\n"
+        f"  gui = import {nix_path(root / 'lib/gui-app.nix')};\n"
+        f"  spec = import {nix_path(_contained(root, job.path))};\n"
+        f"  inputs = {_inputs_attr(pins, used)};\n"
+        "  pkgs = import inputs.nixpkgs {\n"
         f"    system = {nix_string(job.system)};\n"
         "    config.allowUnfree = true;\n"
         "  };\n"
         "in\n"
-        f"{body}\n"
+        "gui.packageOf {\n"
+        "  inherit spec pkgs inputs;\n"
+        f"  system = {nix_string(job.system)};\n"
+        "}\n"
     )
-
-
-def apps_for_lock(lock: str) -> tuple[NixApp, ...]:
-    if lock not in LOCKS:
-        raise ValueError(f"unknown lock {lock}")
-    return tuple(app for app in NIX_APPS if app.lock == lock)
-
-
-def _launch_job(
-    name: str, pin: Pin, launch: Launch, attr: str | None, package: str | None
-) -> LaunchJob:
-    return LaunchJob(
-        name,
-        pin.owner,
-        pin.repo,
-        pin.rev,
-        pin.nar_hash,
-        LINUX,
-        attr,
-        package,
-        launch.bin,
-        launch.args,
-        launch.fail_pattern,
-    )
-
-
-def changed_launches(
-    *,
-    base_files: Mapping[str, str | None],
-    head_files: Mapping[str, str],
-    base_pins: Mapping[str, Pin],
-    head_pins: Mapping[str, Pin],
-    nix_versions: Mapping[str, tuple[str, str]],
-) -> Report:
-    for name in LOCKS:
-        if name not in base_pins or name not in head_pins:
-            raise ValueError(f"missing pin {name}")
-    lines: list[str] = []
-    launches: list[LaunchJob] = []
-    for file_app in FILE_APPS:
-        if file_app.name not in head_files:
-            raise ValueError(f"missing head file for {file_app.name}")
-        if file_app.name not in base_files:
-            raise ValueError(f"missing base file for {file_app.name}")
-        head_version = file_version(head_files[file_app.name], file_app.kind)
-        base_text = base_files[file_app.name]
-        base_version = None if base_text is None else file_version(base_text, file_app.kind)
-        if base_version == head_version:
-            lines.append(f"{file_app.name}: {head_version}")
-            continue
-        shown = base_version if base_version is not None else "absent"
-        lines.append(f"{file_app.name}: {shown} -> {head_version}")
-        launch = file_app.launch
-        lock = file_app.lock
-        if launch is None or lock is None:
-            continue
-        launches.append(_launch_job(file_app.name, head_pins[lock], launch, None, file_app.package))
-    for nix_app in NIX_APPS:
-        if base_pins[nix_app.lock] == head_pins[nix_app.lock]:
-            lines.append(f"{nix_app.name}: rev unchanged")
-            continue
-        versions = nix_versions.get(nix_app.name)
-        if versions is None:
-            raise ValueError(f"missing versions for {nix_app.name}")
-        base_version, head_version = versions
-        if base_version == "" or head_version == "":
-            raise ValueError(f"empty version for {nix_app.name}")
-        if base_version == head_version:
-            lines.append(f"{nix_app.name}: {head_version}")
-            continue
-        lines.append(f"{nix_app.name}: {base_version} -> {head_version}")
-        launch = nix_app.launch
-        if launch is None:
-            continue
-        launches.append(
-            _launch_job(nix_app.name, head_pins[nix_app.lock], launch, nix_app.attr, None)
-        )
-    return Report(tuple(lines), tuple(launches))
-
-
-def _require_str(data: Mapping[str, Any], key: str, *, allow_empty: bool) -> str:
-    value = data.get(key)
-    if not isinstance(value, str) or (value == "" and not allow_empty):
-        raise ValueError(f"APP_JOB {key} must be a string")
-    return value
 
 
 def job_from_json(data: Mapping[str, Any]) -> LaunchJob:
@@ -451,24 +387,300 @@ def job_from_json(data: Mapping[str, Any]) -> LaunchJob:
     args = data.get("args")
     if not isinstance(args, list) or not all(isinstance(item, str) for item in args):
         raise ValueError("APP_JOB args must be a list of strings")
-    attr = data.get("attr")
-    package = data.get("package")
-    if attr is None and package is None:
-        raise ValueError("APP_JOB needs attr or package")
-    if not isinstance(attr, str) and attr is not None:
-        raise ValueError("APP_JOB attr must be a string")
-    if not isinstance(package, str) and package is not None:
-        raise ValueError("APP_JOB package must be a string")
+    if "failPattern" not in data:
+        raise ValueError("APP_JOB failPattern must be a string or null")
+    fail_pattern = data.get("failPattern")
+    if fail_pattern is not None and not isinstance(fail_pattern, str):
+        raise ValueError("APP_JOB failPattern must be a string or null")
+    locks = data.get("locks")
+    if not isinstance(locks, list):
+        raise ValueError("APP_JOB locks must be a list")
     return LaunchJob(
-        _require_str(data, "name", allow_empty=False),
-        _require_str(data, "owner", allow_empty=False),
-        _require_str(data, "repo", allow_empty=False),
-        _require_str(data, "rev", allow_empty=False),
-        _require_str(data, "narHash", allow_empty=False),
-        _require_str(data, "system", allow_empty=False),
-        attr,
-        package,
-        _require_str(data, "bin", allow_empty=False),
+        _require_str(data, "name"),
+        _require_str(data, "path"),
+        _require_str(data, "system"),
+        _require_str(data, "bin"),
         tuple(args),
-        _require_str(data, "failPattern", allow_empty=True),
+        fail_pattern,
+        tuple(_lock_pin(item) for item in locks),
     )
+
+
+def _decide(
+    target: AppTarget,
+    *,
+    head: Mapping[str, AppSpec],
+    base: Mapping[str, AppSpec | None],
+    gui_differs: Mapping[str, bool],
+    base_files: Mapping[str, str | None],
+    head_files: Mapping[str, str],
+    helper_differs: bool,
+    base_pins: Mapping[str, Pin],
+    head_pins: Mapping[str, Pin],
+) -> Decision:
+    if target.path not in head or target.path not in base or target.path not in gui_differs:
+        raise ValueError(f"missing records for {target.path}")
+    changed_files = _files_differ(target.files, base_files, head_files)
+    changed_locks = _locks_differ(target.locks, base_pins, head_pins)
+    base_spec = base[target.path]
+    if base_spec is None:
+        if changed_files:
+            raise ValueError(f"{target.name}: base version unknown")
+        if changed_locks:
+            return Decision(target, "eval", True)
+        return Decision(target, "unchanged", False)
+    base_names = {item.name for item in display_targets(base_spec)}
+    if target.name not in base_names:
+        raise ValueError(f"{target.name}: base version unknown")
+    expression_differs = gui_differs[target.path] or changed_files or helper_differs
+    if expression_differs or changed_locks:
+        return Decision(target, "eval", not expression_differs)
+    return Decision(target, "unchanged", False)
+
+
+def _names(
+    directory: str, targets: tuple[TargetSpec, ...], launches: list[TargetSpec]
+) -> dict[str, str]:
+    if len(targets) == 1:
+        return {targets[0].system: directory}
+    names: dict[str, str] = {}
+    if launches:
+        names[launches[0].system] = directory
+        rest = [target for target in targets if target.kind != "launch"]
+    else:
+        rest = list(targets)
+    for target in rest:
+        names[target.system] = _side_name(directory, target.system)
+    return names
+
+
+def _side_name(directory: str, system: str) -> str:
+    if system == LINUX:
+        return f"{directory}-linux"
+    if system == DARWIN:
+        return f"{directory}-macos"
+    raise ValueError(f"unsupported system {system}")
+
+
+def _app_target(spec: AppSpec, target: TargetSpec, name: str) -> AppTarget:
+    return AppTarget(
+        name,
+        spec.path,
+        target.system,
+        target.kind,
+        spec.locks,
+        spec.files,
+        target.bin,
+        target.args,
+        target.fail_pattern,
+    )
+
+
+def _launch_job(target: AppTarget, bin_name: str, head_pins: Mapping[str, Pin]) -> LaunchJob:
+    locks: list[LockPin] = []
+    for name in target.locks:
+        pin = head_pins.get(name)
+        if pin is None:
+            raise ValueError(f"missing pin {name}")
+        locks.append(LockPin(name, pin.owner, pin.repo, pin.rev, pin.nar_hash))
+    return LaunchJob(
+        target.name,
+        target.path,
+        target.system,
+        bin_name,
+        target.args,
+        target.fail_pattern,
+        tuple(locks),
+    )
+
+
+def _files_differ(
+    files: tuple[str, ...],
+    base_files: Mapping[str, str | None],
+    head_files: Mapping[str, str],
+) -> bool:
+    for path in files:
+        if path not in head_files:
+            raise ValueError(f"missing head file {path}")
+        if path not in base_files:
+            raise ValueError(f"missing base file {path}")
+        if base_files[path] != head_files[path]:
+            return True
+    return False
+
+
+def _locks_differ(
+    locks: tuple[str, ...], base_pins: Mapping[str, Pin], head_pins: Mapping[str, Pin]
+) -> bool:
+    changed = False
+    for name in locks:
+        if name not in base_pins or name not in head_pins:
+            raise ValueError(f"missing pin {name}")
+        if base_pins[name] != head_pins[name]:
+            changed = True
+    return changed
+
+
+def _used_locks(targets: tuple[AppTarget, ...], pins: Mapping[str, Pin]) -> set[str]:
+    used: set[str] = set()
+    for target in targets:
+        for name in target.locks:
+            if name not in LOCKS:
+                raise ValueError(f"unknown lock {name}")
+            if name not in pins:
+                raise ValueError(f"missing pin {name}")
+            used.add(name)
+    return used
+
+
+def _inputs_attr(pins: Mapping[str, Pin], used: set[str]) -> str:
+    lines: list[str] = []
+    for name in LOCKS:
+        if name in used:
+            pin = pins.get(name)
+            if pin is None:
+                raise ValueError(f"missing pin {name}")
+            lines.append(f"    {name} = (builtins.getFlake {nix_string(flake_url(pin))}).outPath;")
+        else:
+            lines.append(f"    {name} = throw {nix_string(f'{name} is unused')};")
+    return "{\n" + "\n".join(lines) + "\n  }"
+
+
+def _pkgs_by_system() -> str:
+    bodies = [
+        f"    {nix_string(system)} = import inputs.nixpkgs {{\n"
+        f"      system = {nix_string(system)};\n"
+        "      config.allowUnfree = true;\n"
+        "    };"
+        for system in SYSTEMS
+    ]
+    return "  pkgsBySystem = {\n" + "\n".join(bodies) + "\n  };"
+
+
+def _version_field(root: Path, target: AppTarget) -> str:
+    system = nix_string(target.system)
+    return (
+        f"  {nix_string(target.name)} = gui.versionOf {{\n"
+        f"    spec = import {nix_path(_contained(root, target.path))};\n"
+        f"    system = {system};\n"
+        f"    pkgs = pkgsBySystem.{system};\n"
+        "    inherit inputs;\n"
+        "  };"
+    )
+
+
+def _parse_target(path: str, system: Any, body: Any) -> TargetSpec:
+    where = f"{path} targets.{system}"
+    if not isinstance(system, str):
+        raise ValueError(f"{path} target name is not a string")
+    if not isinstance(body, dict):
+        raise ValueError(f"{where} must be an object")
+    kind = body.get("kind")
+    if kind == "compare":
+        if set(body) != {"kind"}:
+            raise ValueError(f"{where} has unexpected keys")
+        return TargetSpec(system, "compare", None, (), None)
+    if kind != "launch":
+        raise ValueError(f"{where} kind is {kind!r}")
+    if set(body) != {"kind", "bin", "args", "failPattern"}:
+        raise ValueError(f"{where} has unexpected keys")
+    args = body.get("args")
+    if not isinstance(args, list) or not all(isinstance(item, str) for item in args):
+        raise ValueError(f"{where} args must be a list of strings")
+    fail_pattern = body.get("failPattern")
+    if fail_pattern is not None and not isinstance(fail_pattern, str):
+        raise ValueError(f"{where} failPattern must be a string or null")
+    bin_name = body.get("bin")
+    if not isinstance(bin_name, str):
+        raise ValueError(f"{where} bin must be a string")
+    return TargetSpec(system, "launch", bin_name, tuple(args), fail_pattern)
+
+
+def _lock_pin(item: Any) -> LockPin:
+    if not isinstance(item, dict):
+        raise ValueError("APP_JOB locks must be objects")
+    unknown = set(item) - _LOCK_KEYS
+    if unknown:
+        raise ValueError(f"APP_JOB lock has unknown keys: {sorted(unknown)}")
+    return LockPin(
+        _require_str(item, "name"),
+        _require_str(item, "owner"),
+        _require_str(item, "repo"),
+        _require_str(item, "rev"),
+        _require_str(item, "narHash"),
+    )
+
+
+def _strings(value: Any, label: str) -> tuple[str, ...]:
+    if not isinstance(value, list) or not all(
+        isinstance(item, str) and item != "" for item in value
+    ):
+        raise ValueError(f"{label} must be a list of non-empty strings")
+    return tuple(value)
+
+
+def _require_str(data: Mapping[str, Any], key: str) -> str:
+    value = data.get(key)
+    if not isinstance(value, str) or value == "":
+        raise ValueError(f"APP_JOB {key} must be a string")
+    return value
+
+
+def _unique(items: tuple[str, ...], label: str) -> None:
+    if len(items) != len(set(items)):
+        raise ValueError(f"{label} has a duplicate")
+
+
+def _unique_names(names: list[str]) -> None:
+    if len(names) != len(set(names)):
+        raise ValueError(f"duplicate app names: {names}")
+
+
+def _repo_file(path: str) -> None:
+    if _dotdot(path) or path.startswith("/") or path.endswith("/"):
+        raise ValueError(f"path must stay in the repo: {path}")
+    parts = path.split("/")
+    if not parts or any(PART.fullmatch(part) is None for part in parts):
+        raise ValueError(f"path must stay in the repo: {path}")
+
+
+def _dotdot(path: str) -> bool:
+    return any(part in ("", ".", "..") for part in path.split("/"))
+
+
+def _contained(root: Path, relative: str) -> Path:
+    _repo_file(relative)
+    path = (root / relative).resolve()
+    root_resolved = root.resolve()
+    if path != root_resolved and root_resolved not in path.parents:
+        raise ValueError(f"path must stay in the repo: {relative}")
+    return path
+
+
+def _rev(rev: str) -> None:
+    if REV.fullmatch(rev) is None:
+        raise ValueError(f"rev is not 40 hex characters: {rev}")
+
+
+def _nar(nar_hash: str) -> None:
+    if NAR.fullmatch(nar_hash) is None:
+        raise ValueError(f"narHash is not a sha256 SRI: {nar_hash}")
+
+
+def _github_name(value: str, label: str) -> None:
+    if GITHUB_NAME.fullmatch(value) is None:
+        raise ValueError(f"{label} is not a GitHub name: {value}")
+
+
+def nix_string(value: str) -> str:
+    if "\n" in value or "${" in value or "\x00" in value:
+        raise ValueError(f"cannot embed {value!r} in a Nix string")
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def nix_path(path: Path) -> str:
+    text = path.as_posix()
+    if not text.startswith("/") or '"' in text or "${" in text or "\n" in text:
+        raise ValueError(f"cannot embed path {text}")
+    return f"(/. + {nix_string(text)})"

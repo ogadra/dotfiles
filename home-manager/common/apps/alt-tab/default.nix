@@ -1,7 +1,7 @@
 { config, lib, ... }:
 let
   # The nixpkgs build is ad-hoc signed, so its cdhash shifts on every rebuild and TCC grants like screen recording lapse with it; the official build is notarized and identified by TeamIdentifier, so the grants stick
-  version = "11.11.0";
+  version = (import ./gui.nix).targets.aarch64-darwin.version;
   zipUrl = "https://github.com/lwouis/alt-tab-macos/releases/download/v${version}/AltTab-${version}.zip";
   zipSha256 = "deebb047acfdddba0a7c2e4e395a2436ef7025ef1ef32bee0307103099844b0d";
 in

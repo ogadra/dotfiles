@@ -12,28 +12,30 @@ from typing import Any
 
 from lib.app_start import start_app
 from lib.gui_apps import (
-    FILE_APPS,
+    GUI_PATH,
     LOCKS,
+    AppSpec,
+    AppTarget,
+    Decision,
     LaunchJob,
     Pin,
-    apps_for_lock,
     build_expr,
     changed_launches,
+    decisions,
     job_from_json,
+    metadata_expr,
     parse_pin,
-    pins_differ,
+    parse_spec,
     versions_expr,
 )
 
 SHA = re.compile(r"^[0-9a-f]{40}$")
+HELPER = "lib/gui-app.nix"
 
 
 def main(argv: list[str] | None = None) -> None:
     if argv is None:
         argv = sys.argv[1:]
-    if argv == ["pins"]:
-        pins_command()
-        return
     if argv == ["compare"]:
         compare_command()
         return
@@ -43,42 +45,85 @@ def main(argv: list[str] | None = None) -> None:
     if argv == ["run"]:
         run_command()
         return
-    raise SystemExit("usage: gui_app_versions.py pins|compare|expr|run")
-
-
-def pins_command() -> None:
-    base, head = lock_texts()
-    need = pins_differ(parse_pins(base), parse_pins(head))
-    value = "true" if need else "false"
-    github_output("need_nix", value)
-    print(f"need_nix={value}")
+    raise SystemExit("usage: gui_app_versions.py compare|expr|run")
 
 
 def compare_command() -> None:
-    sha = base_sha()
+    base = base_sha()
     head = head_sha()
-    base_files = {app.name: read_git(sha, app.path) for app in FILE_APPS}
+    head_paths = git_paths(head)
+    if not head_paths:
+        raise RuntimeError("no gui.nix files")
+    head_specs = _specs(Path.cwd(), head_paths)
+    helper_base = read_git(base, HELPER)
+    helper_head = read_git(head, HELPER)
+    if helper_head is None:
+        raise RuntimeError(f"{HELPER} is not in {head}")
+    helper_differs = helper_base != helper_head
+    base_specs: dict[str, AppSpec | None] = {}
+    gui_differs: dict[str, bool] = {}
+    need_base: list[str] = []
+    for path in head_paths:
+        base_text = read_git(base, path)
+        head_text = read_git(head, path)
+        if head_text is None:
+            raise RuntimeError(f"{path} is not in {head}")
+        if base_text is None:
+            base_specs[path] = None
+            gui_differs[path] = True
+            continue
+        differs = base_text != head_text
+        gui_differs[path] = differs
+        if differs or helper_differs:
+            need_base.append(path)
+        else:
+            base_specs[path] = head_specs[path]
+    if need_base:
+        if helper_base is None:
+            raise RuntimeError(f"base has gui.nix without {HELPER}")
+        archive = materialize(base)
+        try:
+            base_parsed = _specs(archive, tuple(need_base))
+        finally:
+            shutil.rmtree(archive)
+        for path in need_base:
+            base_specs[path] = base_parsed[path]
+    file_paths = _file_paths(head_specs, base_specs)
+    base_files = {path: read_git(base, path) for path in file_paths}
     head_files: dict[str, str] = {}
-    for app in FILE_APPS:
-        text = read_git(head, app.path)
+    for path in file_paths:
+        text = read_git(head, path)
         if text is None:
-            raise RuntimeError(f"{app.path} is not in {head}")
-        head_files[app.name] = text
+            raise RuntimeError(f"{path} is not in {head}")
+        head_files[path] = text
     base_lock, head_lock = lock_texts()
     base_pins = parse_pins(base_lock)
     head_pins = parse_pins(head_lock)
-    report = changed_launches(
+    chosen = decisions(
+        head=head_specs,
+        base=base_specs,
+        gui_differs=gui_differs,
         base_files=base_files,
         head_files=head_files,
+        helper_differs=helper_differs,
         base_pins=base_pins,
         head_pins=head_pins,
-        nix_versions=eval_changed(base_pins, head_pins),
+    )
+    report = changed_launches(
+        head=head_specs,
+        base=base_specs,
+        gui_differs=gui_differs,
+        base_files=base_files,
+        head_files=head_files,
+        helper_differs=helper_differs,
+        base_pins=base_pins,
+        head_pins=head_pins,
+        versions=eval_versions(chosen, base_pins, head_pins),
     )
     for line in report.lines:
         print(line)
     github_output(
-        "matrix",
-        json.dumps([job.to_json() for job in report.launches], separators=(",", ":")),
+        "matrix", json.dumps([job.to_json() for job in report.launches], separators=(",", ":"))
     )
 
 
@@ -98,13 +143,58 @@ def run_command() -> None:
     env["LIBGL_ALWAYS_SOFTWARE"] = "1"
     env.pop("WAYLAND_DISPLAY", None)
     command = ["xvfb-run", "-a", "dbus-run-session", "--", str(binary), *job.args]
-    pattern = None if job.fail_pattern == "" else job.fail_pattern
     print(" ".join(command))
     try:
-        print(start_app(command, seconds, pattern, env))
+        print(start_app(command, seconds, job.fail_pattern, env))
     finally:
         shutil.rmtree(home)
         shutil.rmtree(runtime)
+
+
+def eval_versions(
+    chosen: tuple[Decision, ...],
+    base_pins: dict[str, Pin],
+    head_pins: dict[str, Pin],
+) -> dict[str, tuple[str, str]]:
+    head_targets = [item.target for item in chosen if item.action == "eval"]
+    base_on_head = [item.target for item in chosen if item.action == "eval" and item.base_from_head]
+    base_on_base = [
+        item.target for item in chosen if item.action == "eval" and not item.base_from_head
+    ]
+    head_versions = eval_tree(Path.cwd(), head_targets, head_pins)
+    base_versions = eval_tree(Path.cwd(), base_on_head, base_pins)
+    if base_on_base:
+        archive = materialize(base_sha())
+        try:
+            from_base = eval_tree(archive, base_on_base, base_pins)
+        finally:
+            shutil.rmtree(archive)
+        overlap = set(base_versions) & set(from_base)
+        if overlap:
+            raise RuntimeError(f"version eval repeated {sorted(overlap)}")
+        base_versions.update(from_base)
+    versions: dict[str, tuple[str, str]] = {}
+    for target in head_targets:
+        base_version = base_versions.get(target.name)
+        head_version = head_versions.get(target.name)
+        if base_version is None or head_version is None:
+            raise RuntimeError(f"nix eval missing {target.name}")
+        versions[target.name] = (base_version, head_version)
+    return versions
+
+
+def eval_tree(root: Path, targets: list[AppTarget], pins: dict[str, Pin]) -> dict[str, str]:
+    if not targets:
+        return {}
+    parsed = nix_json(versions_expr(root, tuple(targets), pins))
+    if set(parsed) != {target.name for target in targets}:
+        raise RuntimeError(f"version keys disagree: {sorted(parsed)}")
+    versions: dict[str, str] = {}
+    for name, value in parsed.items():
+        if not isinstance(value, str) or value == "":
+            raise RuntimeError(f"invalid version for {name!r}")
+        versions[name] = value
+    return versions
 
 
 def job_from_env() -> LaunchJob:
@@ -138,8 +228,7 @@ def github_output(name: str, value: str) -> None:
 
 
 def lock_texts() -> tuple[str, str]:
-    sha = base_sha()
-    base = read_git(sha, "flake.lock")
+    base = read_git(base_sha(), "flake.lock")
     head = read_git(head_sha(), "flake.lock")
     if base is None or head is None:
         raise RuntimeError("flake.lock is missing")
@@ -150,58 +239,90 @@ def parse_pins(text: str) -> dict[str, Pin]:
     return {name: parse_pin(text, name) for name in LOCKS}
 
 
-def eval_changed(
-    base_pins: dict[str, Pin], head_pins: dict[str, Pin]
-) -> dict[str, tuple[str, str]]:
-    versions: dict[str, tuple[str, str]] = {}
-    for lock in LOCKS:
-        if base_pins[lock] == head_pins[lock]:
-            continue
-        apps = apps_for_lock(lock)
-        base_versions = nix_eval(versions_expr(base_pins[lock], apps))
-        head_versions = nix_eval(versions_expr(head_pins[lock], apps))
-        for app in apps:
-            if app.name not in base_versions or app.name not in head_versions:
-                raise RuntimeError(f"nix eval missing {app.name}")
-            versions[app.name] = (base_versions[app.name], head_versions[app.name])
-    return versions
-
-
-def nix_eval(expr: str) -> dict[str, str]:
+def git_paths(sha: str) -> tuple[str, ...]:
     result = subprocess.run(
-        ["nix", "eval", "--impure", "--json", "--expr", expr],
+        ["git", "ls-tree", "-r", "--name-only", sha],
         check=False,
-        stdout=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
     )
     if result.returncode != 0:
-        raise RuntimeError(f"nix eval failed with exit {result.returncode}")
+        raise RuntimeError(f"git ls-tree {sha} failed: {result.stderr.strip()}")
+    return tuple(sorted(line for line in result.stdout.splitlines() if GUI_PATH.fullmatch(line)))
+
+
+def _specs(root: Path, paths: tuple[str, ...]) -> dict[str, AppSpec]:
+    parsed = nix_json(metadata_expr(root, paths))
+    if set(parsed) != set(paths):
+        raise RuntimeError("metadata keys disagree with gui.nix paths")
+    return {path: parse_spec(path, parsed[path]) for path in paths}
+
+
+def _file_paths(
+    head_specs: dict[str, AppSpec], base_specs: dict[str, AppSpec | None]
+) -> tuple[str, ...]:
+    found: set[str] = set()
+    for spec in head_specs.values():
+        found.update(spec.files)
+    for base_spec in base_specs.values():
+        if base_spec is not None:
+            found.update(base_spec.files)
+    return tuple(sorted(found))
+
+
+def nix_json(expr: str) -> dict[str, Any]:
+    result = subprocess.run(
+        ["nix", "eval", "--impure", "--json", "--expr", expr],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"nix eval failed with exit {result.returncode}: {result.stderr.strip()}"
+        )
     parsed: Any = json.loads(result.stdout)
     if not isinstance(parsed, dict):
         raise RuntimeError("nix eval did not return an object")
-    versions: dict[str, str] = {}
+    body: dict[str, Any] = {}
     for key, value in parsed.items():
-        if not isinstance(key, str) or not isinstance(value, str) or value == "":
-            raise RuntimeError(f"invalid version for {key!r}")
-        versions[key] = value
-    return versions
+        if not isinstance(key, str):
+            raise RuntimeError("nix eval returned a non-string key")
+        body[key] = value
+    return body
 
 
 def nix_build(expr: str) -> str:
     result = subprocess.run(
         ["nix", "build", "--impure", "--no-link", "--print-out-paths", "--expr", expr],
         check=False,
-        stdout=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
     )
     if result.returncode != 0:
-        raise RuntimeError(f"nix build failed with exit {result.returncode}")
+        raise RuntimeError(
+            f"nix build failed with exit {result.returncode}: {result.stderr.strip()}"
+        )
     lines = [line for line in result.stdout.splitlines() if line]
     if len(lines) != 1:
         raise RuntimeError(f"nix build returned {lines!r}")
     return lines[0]
+
+
+def materialize(sha: str) -> Path:
+    dest = Path(tempfile.mkdtemp(prefix="gui-app-"))
+    archive = subprocess.run(["git", "archive", sha], check=False, stdout=subprocess.PIPE)
+    if archive.returncode != 0:
+        shutil.rmtree(dest)
+        raise RuntimeError(f"git archive {sha} failed")
+    extract = subprocess.run(["tar", "-x", "-C", str(dest)], check=False, input=archive.stdout)
+    if extract.returncode != 0:
+        shutil.rmtree(dest)
+        raise RuntimeError(f"tar extract {sha} failed")
+    return dest
 
 
 def base_sha() -> str:
@@ -217,7 +338,7 @@ def head_sha() -> str:
     result = subprocess.run(
         ["git", "rev-parse", "HEAD"],
         check=False,
-        stdout=subprocess.PIPE,
+        capture_output=True,
         text=True,
         encoding="utf-8",
     )

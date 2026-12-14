@@ -12,6 +12,7 @@ on:
       - .github/scripts/lib/app_start.py
       - .github/scripts/tests/test_gui_apps.py
       - .github/scripts/tests/test_app_start.py
+      - lib/gui-app.nix
 permissions:
   contents: read
 concurrency:
@@ -25,20 +26,15 @@ jobs:
       matrix: ${{ steps.diff.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: pins
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git fetch --depth=1 origin "$BASE_SHA"
-          python3 .github/scripts/gui_app_versions.py pins
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
-        if: steps.pins.outputs.need_nix == 'true'
         with:
           determinate: false
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python3 .github/scripts/gui_app_versions.py compare
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          python3 .github/scripts/gui_app_versions.py compare
   launch:
     needs: compare
     if: needs.compare.outputs.matrix != '[]'
