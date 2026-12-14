@@ -1,14 +1,9 @@
 { pkgs, ... }:
 let
   # Alt+V paste, which xremap turns into Ctrl+V; 56=Alt and 47=V
-  cliphist-paste = pkgs.writeScriptBin "cliphist-paste" ''
-    #!${pkgs.bash}/bin/bash
-    selected=$(cliphist list | wofi -S dmenu)
-    if [ -n "$selected" ]; then
-      echo "$selected" | cliphist decode | wl-copy
-      ydotool key 56:1 47:1 47:0 56:0
-    fi
-  '';
+  cliphist-paste = pkgs.writeScriptBin "cliphist-paste" (
+    builtins.replaceStrings [ "@0@" ] [ (pkgs.bash) ] (builtins.readFile ./paste.sh)
+  );
 in
 {
   home.packages = [

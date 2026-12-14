@@ -50,9 +50,9 @@ in
   networking.hostName = "xurkitree";
   nix.settings.cores = 20;
 
-  system.activationScripts.nix-gc.text = ''
-    ${config.nix.package}/bin/nix-collect-garbage --delete-older-than 7d
-  '';
+  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] [ (config.nix.package) ] (
+    builtins.readFile ./nix-gc.sh
+  );
 
   services.openssh.enable = true;
 
@@ -78,10 +78,7 @@ in
 
   # TODO: split file for xremap settings
   hardware.uinput.enable = true;
-  services.udev.extraRules = ''
-    KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess"
-    KERNEL=="event*", NAME="input/%k", MODE="660", GROUP="input"
-  '';
+  services.udev.extraRules = builtins.readFile ./input.rules;
 
   users.users.${username}.extraGroups = [
     "input"

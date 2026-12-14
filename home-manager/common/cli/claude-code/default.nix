@@ -13,14 +13,9 @@ let
     name = "claude-code-wrapped";
     paths = [ claude-code-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/claude \
-        --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.claude/config/.gitconfig}"' \
-        --set-default GIT_CONFIG_SYSTEM /dev/null \
-        --set-default NODE_EXTRA_CA_CERTS /etc/ssl/certs/ca-certificates.crt \
-        --set CO_AUTHOR "Claude <noreply@anthropic.com>" \
-        ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
-    '';
+    postBuild =
+      builtins.replaceStrings [ "@0@" ] [ (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent") ]
+        (builtins.readFile ./postBuild.sh);
   };
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
@@ -46,15 +41,8 @@ in
 
   # Claude has no setting to disable the workspace trust dialog; accepted trust propagates to subdirectories, so seed it for the home and ghq roots.
   home.activation = lib.mkIf isucon {
-    acceptClaudeWorkspaceTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      config="$HOME/.claude.json"
-      [ -f "$config" ] || printf '{}\n' > "$config"
-      tmp=$(mktemp)
-      ${pkgs.jq}/bin/jq --arg home "$HOME" '
-        .projects[$home].hasTrustDialogAccepted = true
-        | .projects["\($home)/codes"].hasTrustDialogAccepted = true
-      ' "$config" > "$tmp" && cat "$tmp" > "$config"
-      rm -f "$tmp"
-    '';
+    acceptClaudeWorkspaceTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      builtins.replaceStrings [ "@0@" ] [ (pkgs.jq) ] (builtins.readFile ./acceptClaudeWorkspaceTrust.sh)
+    );
   };
 }

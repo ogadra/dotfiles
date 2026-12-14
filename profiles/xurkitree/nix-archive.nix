@@ -29,11 +29,9 @@ in
     serviceConfig.Type = "oneshot";
     path = [ config.nix.package ];
     # zstd over the default xz because xz takes hours for the ~90 GiB of closures
-    script = ''
-      nix copy --to 'file://${archiveDir}?compression=zstd' \
-        /nix/var/nix/profiles/system-*-link \
-        /home/${username}/.local/state/nix/profiles/*-link
-    '';
+    script = builtins.replaceStrings [ "@0@" "@1@" ] [ (archiveDir) (username) ] (
+      builtins.readFile ./nix-archive.sh
+    );
   };
 
   # Daily keeps the archive close to current, since a manual run before every GC is easy to forget

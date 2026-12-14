@@ -29,12 +29,7 @@ let
     src = fetchurl files.app;
     sourceRoot = "asyar.app";
 
-    installPhase = ''
-      runHook preInstall
-      mkdir -p "$out/Applications/asyar.app"
-      cp -R . "$out/Applications/asyar.app"
-      runHook postInstall
-    '';
+    installPhase = builtins.readFile ./install-app.sh;
 
     dontFixup = true;
   };
@@ -46,10 +41,9 @@ let
 
       app = appimageTools.wrapType2 {
         inherit pname version src;
-        extraInstallCommands = ''
-          install -Dm444 -t "$out/share/applications" ${contents}/usr/share/applications/*.desktop
-          cp -r ${contents}/usr/share/icons "$out/share/icons"
-        '';
+        extraInstallCommands = builtins.replaceStrings [ "@0@" "@1@" ] [ (contents) (contents) ] (
+          builtins.readFile ./extraInstallCommands.sh
+        );
       };
 
       summon = stdenv.mkDerivation {
@@ -59,11 +53,7 @@ let
         dontUnpack = true;
         nativeBuildInputs = [ autoPatchelfHook ];
         buildInputs = [ (lib.getLib stdenv.cc.cc) ];
-        installPhase = ''
-          runHook preInstall
-          install -Dm755 "$src" "$out/bin/asyar-summon"
-          runHook postInstall
-        '';
+        installPhase = builtins.readFile ./install-summon.sh;
       };
     in
     symlinkJoin {

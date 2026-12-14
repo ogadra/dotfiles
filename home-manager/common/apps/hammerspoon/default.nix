@@ -18,19 +18,10 @@ in
   xdg.configFile."hammerspoon/init.lua".source = ./init.lua;
   xdg.configFile."hammerspoon/window.lua".source = ./window.lua;
 
-  home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    app_dst="/Applications/Hammerspoon.app"
-    stamp="${config.xdg.stateHome}/dotfiles/apps/hammerspoon.version"
-    if [ ! -d "$app_dst" ] || [ "$(/bin/cat "$stamp" 2>/dev/null)" != "${hammerspoon.version}" ]; then
-      running=0
-      /usr/bin/pgrep -x Hammerspoon >/dev/null && running=1
-      /usr/bin/pkill -x Hammerspoon 2>/dev/null || true
-      rm -rf "$app_dst"
-      cp -R "${hammerspoon}/Applications/Hammerspoon.app" "$app_dst"
-      chmod -R u+w "$app_dst"
-      [ "$running" = 1 ] && /usr/bin/env -i /usr/bin/open -a "$app_dst"
-      mkdir -p "$(dirname "$stamp")"
-      printf '%s\n' "${hammerspoon.version}" > "$stamp"
-    fi
-  '';
+  home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    builtins.replaceStrings
+      [ "@0@" "@1@" "@2@" "@3@" ]
+      [ (config.xdg.stateHome) (hammerspoon.version) (hammerspoon) (hammerspoon.version) ]
+      (builtins.readFile ./copyHammerspoon.sh)
+  );
 }

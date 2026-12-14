@@ -32,12 +32,9 @@ in
 
   programs.fish = {
     enable = true;
-    shellInit = ''
-      set -g fish_user_paths
-      set -gx PATH ${lib.concatStringsSep " " paths}
-    '';
-    interactiveShellInit = ''
-      set -g fish_greeting
-    '';
+    shellInit = builtins.replaceStrings [ "@0@" ] [ (lib.concatStringsSep " " paths) ] (
+      builtins.readFile ./shellInit.fish
+    );
+    interactiveShellInit = builtins.readFile ./interactiveShellInit.fish;
   };
 }

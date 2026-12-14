@@ -63,7 +63,7 @@ in
   };
 
   # The hotkey server reads the dict only at login unless activateSettings reloads it
-  system.activationScripts.postActivation.text = ''
-    launchctl asuser "$(id -u -- ${user})" sudo --user=${user} -- /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
-  '';
+  system.activationScripts.postActivation.text =
+    builtins.replaceStrings [ "@0@" "@1@" ] [ (user) (user) ]
+      (builtins.readFile ./activate-settings.sh);
 }

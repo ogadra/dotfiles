@@ -18,16 +18,11 @@ let
     bundle_identifiers = emacsLikeExcludedApps;
   };
 
-  sleepNow = pkgs.writeShellScript "karabiner-sleep-now" ''
-    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 0
-    /usr/bin/pmset sleepnow
-    /bin/sleep 5
-    /usr/bin/sudo -n /usr/bin/pmset -a disablesleep 1
-  '';
+  sleepNow = pkgs.writeShellScript "karabiner-sleep-now" (builtins.readFile ./karabiner-sleep-now.sh);
 
-  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } ''
-    $CC ${./lock-screen.c} -o $out
-  '';
+  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } (
+    builtins.replaceStrings [ "@0@" ] [ (./lock-screen.c) ] (builtins.readFile ./lockScreen.sh)
+  );
 
   mkEmacsLike = from: to: {
     type = "basic";
@@ -326,19 +321,10 @@ in
     text = builtins.toJSON karabinerConfig;
   };
 
-  home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    _stamp="${config.xdg.stateHome}/dotfiles/apps/karabiner-elements.version"
-    if [ ! -d "/Applications/Karabiner-Elements.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "${version}" ]; then
-      _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
-      /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
-      echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
-      _mnt=$(/usr/bin/mktemp -d /tmp/karabiner-mnt-XXXXXX)
-      /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -quiet
-      /usr/bin/sudo /usr/sbin/installer -pkg "$_mnt/Karabiner-Elements.pkg" -target /
-      /usr/bin/hdiutil detach "$_mnt" -quiet
-      rm -f "$_dmg"
-      /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
-      printf '%s\n' "${version}" > "$_stamp"
-    fi
-  '';
+  home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    builtins.replaceStrings
+      [ "@0@" "@1@" "@2@" "@3@" "@4@" ]
+      [ (config.xdg.stateHome) (version) (dmgUrl) (dmgSha256) (version) ]
+      (builtins.readFile ./installKarabinerElements.sh)
+  );
 }
