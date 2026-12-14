@@ -1,9 +1,8 @@
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, TypedDict
 from urllib.parse import quote
 
 REV = re.compile(r"^[0-9a-f]{40}$")
@@ -18,158 +17,173 @@ SYSTEMS = (LINUX, DARWIN)
 _JOB_KEYS = {"name", "path", "system", "bin", "args", "failPattern", "locks"}
 _LOCK_KEYS = {"name", "owner", "repo", "rev", "narHash"}
 Action = Literal["unchanged", "eval"]
+Pin = TypedDict("Pin", {"owner": str, "repo": str, "rev": str, "nar_hash": str})
+Target = TypedDict(
+    "Target",
+    {
+        "system": str,
+        "kind": str,
+        "bin": str | None,
+        "args": tuple[str, ...],
+        "fail_pattern": str | None,
+    },
+)
+Spec = TypedDict(
+    "Spec",
+    {
+        "path": str,
+        "locks": tuple[str, ...],
+        "files": tuple[str, ...],
+        "targets": tuple[Target, ...],
+    },
+)
+App = TypedDict(
+    "App",
+    {
+        "name": str,
+        "path": str,
+        "system": str,
+        "kind": str,
+        "locks": tuple[str, ...],
+        "files": tuple[str, ...],
+        "bin": str | None,
+        "args": tuple[str, ...],
+        "fail_pattern": str | None,
+    },
+)
+Choice = TypedDict("Choice", {"app": App, "action": Action, "base_from_head": bool})
+Lock = TypedDict("Lock", {"name": str, "owner": str, "repo": str, "rev": str, "nar_hash": str})
+Job = TypedDict(
+    "Job",
+    {
+        "name": str,
+        "path": str,
+        "system": str,
+        "bin": str,
+        "args": tuple[str, ...],
+        "fail_pattern": str | None,
+        "locks": tuple[Lock, ...],
+    },
+)
 
 
-@dataclass(frozen=True)
-class Pin:
-    owner: str
-    repo: str
-    rev: str
-    nar_hash: str
-
-    def __post_init__(self) -> None:
-        _github_name(self.owner, "owner")
-        _github_name(self.repo, "repo")
-        _rev(self.rev)
-        _nar(self.nar_hash)
+def make_pin(owner: str, repo: str, rev: str, nar_hash: str) -> Pin:
+    _github_name(owner, "owner")
+    _github_name(repo, "repo")
+    _rev(rev)
+    _nar(nar_hash)
+    return {"owner": owner, "repo": repo, "rev": rev, "nar_hash": nar_hash}
 
 
-@dataclass(frozen=True)
-class LockPin:
-    name: str
-    owner: str
-    repo: str
-    rev: str
-    nar_hash: str
-
-    def __post_init__(self) -> None:
-        if self.name not in LOCKS:
-            raise ValueError(f"unknown lock {self.name}")
-        _github_name(self.owner, "owner")
-        _github_name(self.repo, "repo")
-        _rev(self.rev)
-        _nar(self.nar_hash)
-
-    def pin(self) -> Pin:
-        return Pin(self.owner, self.repo, self.rev, self.nar_hash)
-
-
-@dataclass(frozen=True)
-class TargetSpec:
-    system: str
-    kind: str
-    bin: str | None
-    args: tuple[str, ...]
-    fail_pattern: str | None
-
-    def __post_init__(self) -> None:
-        if self.system not in SYSTEMS:
-            raise ValueError(f"unsupported system {self.system}")
-        if any(arg == "" for arg in self.args):
-            raise ValueError("args must be non-empty strings")
-        if self.kind == "launch":
-            if self.bin is None or self.bin == "":
-                raise ValueError("launch bin must be non-empty")
-            if self.fail_pattern == "":
-                raise ValueError("failPattern must be a non-empty string or null")
-            return
-        if self.kind != "compare":
-            raise ValueError(f"unknown kind {self.kind}")
-        if self.bin is not None or self.args != () or self.fail_pattern is not None:
-            raise ValueError("compare target has launch fields")
-
-
-@dataclass(frozen=True)
-class AppSpec:
-    path: str
-    locks: tuple[str, ...]
-    files: tuple[str, ...]
-    targets: tuple[TargetSpec, ...]
-
-    def __post_init__(self) -> None:
-        if GUI_PATH.fullmatch(self.path) is None or _dotdot(self.path):
-            raise ValueError(f"gui.nix path is {self.path}")
-        _unique(self.locks, f"{self.path} locks")
-        for lock in self.locks:
-            if lock not in LOCKS:
-                raise ValueError(f"{self.path} lock is {lock}")
-        _unique(self.files, f"{self.path} files")
-        for file in self.files:
-            _repo_file(file)
-        if not self.targets:
-            raise ValueError(f"{self.path} needs a target")
-
-
-@dataclass(frozen=True)
-class AppTarget:
-    name: str
-    path: str
-    system: str
-    kind: str
-    locks: tuple[str, ...]
-    files: tuple[str, ...]
-    bin: str | None
-    args: tuple[str, ...]
-    fail_pattern: str | None
-
-
-@dataclass(frozen=True)
-class Decision:
-    target: AppTarget
-    action: Action
-    base_from_head: bool
-
-
-@dataclass(frozen=True)
-class LaunchJob:
-    name: str
-    path: str
-    system: str
-    bin: str
-    args: tuple[str, ...]
-    fail_pattern: str | None
-    locks: tuple[LockPin, ...]
-
-    def __post_init__(self) -> None:
-        if self.name == "" or self.bin == "":
-            raise ValueError("launch job name and bin must be non-empty")
-        if GUI_PATH.fullmatch(self.path) is None or _dotdot(self.path):
-            raise ValueError(f"{self.name} path is {self.path}")
-        if self.system != LINUX:
-            raise ValueError(f"{self.name} system is {self.system}")
-        if any(arg == "" for arg in self.args):
-            raise ValueError(f"{self.name} has an empty arg")
-        if self.fail_pattern == "":
-            raise ValueError(f"{self.name} failPattern must be a non-empty string or null")
-        names = [item.name for item in self.locks]
-        if len(names) != len(set(names)):
-            raise ValueError(f"{self.name} has duplicate locks")
-
-    def to_json(self) -> dict[str, object]:
+def make_target(
+    system: str,
+    kind: str,
+    bin_name: str | None,
+    args: tuple[str, ...],
+    fail_pattern: str | None,
+) -> Target:
+    if system not in SYSTEMS:
+        raise ValueError(f"unsupported system {system}")
+    if any(arg == "" for arg in args):
+        raise ValueError("args must be non-empty strings")
+    if kind == "launch":
+        if bin_name is None or bin_name == "":
+            raise ValueError("launch bin must be non-empty")
+        if fail_pattern == "":
+            raise ValueError("failPattern must be a non-empty string or null")
         return {
-            "name": self.name,
-            "path": self.path,
-            "system": self.system,
-            "bin": self.bin,
-            "args": list(self.args),
-            "failPattern": self.fail_pattern,
-            "locks": [
-                {
-                    "name": item.name,
-                    "owner": item.owner,
-                    "repo": item.repo,
-                    "rev": item.rev,
-                    "narHash": item.nar_hash,
-                }
-                for item in self.locks
-            ],
+            "system": system,
+            "kind": kind,
+            "bin": bin_name,
+            "args": args,
+            "fail_pattern": fail_pattern,
         }
+    if kind != "compare":
+        raise ValueError(f"unknown kind {kind}")
+    if bin_name is not None or args != () or fail_pattern is not None:
+        raise ValueError("compare target has launch fields")
+    return {"system": system, "kind": kind, "bin": None, "args": (), "fail_pattern": None}
 
 
-@dataclass(frozen=True)
-class Report:
-    lines: tuple[str, ...]
-    launches: tuple[LaunchJob, ...]
+def make_spec(
+    path: str, locks: tuple[str, ...], files: tuple[str, ...], targets: tuple[Target, ...]
+) -> Spec:
+    if GUI_PATH.fullmatch(path) is None or _dotdot(path):
+        raise ValueError(f"gui.nix path is {path}")
+    _unique(locks, f"{path} locks")
+    for lock in locks:
+        if lock not in LOCKS:
+            raise ValueError(f"{path} lock is {lock}")
+    _unique(files, f"{path} files")
+    for file in files:
+        _repo_file(file)
+    if not targets:
+        raise ValueError(f"{path} needs a target")
+    return {"path": path, "locks": locks, "files": files, "targets": targets}
+
+
+def make_lock(name: str, owner: str, repo: str, rev: str, nar_hash: str) -> Lock:
+    if name not in LOCKS:
+        raise ValueError(f"unknown lock {name}")
+    _github_name(owner, "owner")
+    _github_name(repo, "repo")
+    _rev(rev)
+    _nar(nar_hash)
+    return {"name": name, "owner": owner, "repo": repo, "rev": rev, "nar_hash": nar_hash}
+
+
+def make_job(
+    name: str,
+    path: str,
+    system: str,
+    bin_name: str,
+    args: tuple[str, ...],
+    fail_pattern: str | None,
+    locks: tuple[Lock, ...],
+) -> Job:
+    if name == "" or bin_name == "":
+        raise ValueError("launch job name and bin must be non-empty")
+    if GUI_PATH.fullmatch(path) is None or _dotdot(path):
+        raise ValueError(f"{name} path is {path}")
+    if system != LINUX:
+        raise ValueError(f"{name} system is {system}")
+    if any(arg == "" for arg in args):
+        raise ValueError(f"{name} has an empty arg")
+    if fail_pattern == "":
+        raise ValueError(f"{name} failPattern must be a non-empty string or null")
+    lock_names = [item["name"] for item in locks]
+    if len(lock_names) != len(set(lock_names)):
+        raise ValueError(f"{name} has duplicate locks")
+    return {
+        "name": name,
+        "path": path,
+        "system": system,
+        "bin": bin_name,
+        "args": args,
+        "fail_pattern": fail_pattern,
+        "locks": locks,
+    }
+
+
+def job_json(job: Job) -> dict[str, object]:
+    return {
+        "name": job["name"],
+        "path": job["path"],
+        "system": job["system"],
+        "bin": job["bin"],
+        "args": list(job["args"]),
+        "failPattern": job["fail_pattern"],
+        "locks": [
+            {
+                "name": item["name"],
+                "owner": item["owner"],
+                "repo": item["repo"],
+                "rev": item["rev"],
+                "narHash": item["nar_hash"],
+            }
+            for item in job["locks"]
+        ],
+    }
 
 
 def parse_pin(text: str, node: str) -> Pin:
@@ -195,7 +209,7 @@ def parse_pin(text: str, node: str) -> Pin:
         raise ValueError(f"flake.lock node {node} is missing owner or repo")
     if not isinstance(rev, str) or not isinstance(nar_hash, str):
         raise ValueError(f"flake.lock node {node} is missing rev or narHash")
-    return Pin(owner, repo, rev, nar_hash)
+    return make_pin(owner, repo, rev, nar_hash)
 
 
 def pins_differ(base: Mapping[str, Pin], head: Mapping[str, Pin]) -> bool:
@@ -207,7 +221,7 @@ def pins_differ(base: Mapping[str, Pin], head: Mapping[str, Pin]) -> bool:
     return False
 
 
-def parse_spec(path: str, data: Any) -> AppSpec:
+def parse_spec(path: str, data: Any) -> Spec:
     if not isinstance(data, dict):
         raise ValueError(f"{path} description is not an object")
     unknown = set(data) - {"locks", "files", "targets"}
@@ -217,7 +231,7 @@ def parse_spec(path: str, data: Any) -> AppSpec:
     if not isinstance(targets, dict) or not targets:
         raise ValueError(f"{path} targets must be a non-empty object")
     parsed = tuple(_parse_target(path, system, body) for system, body in targets.items())
-    return AppSpec(
+    return make_spec(
         path,
         _strings(data.get("locks"), f"{path} locks"),
         _strings(data.get("files"), f"{path} files"),
@@ -225,59 +239,57 @@ def parse_spec(path: str, data: Any) -> AppSpec:
     )
 
 
-def display_targets(spec: AppSpec) -> tuple[AppTarget, ...]:
-    systems = [target.system for target in spec.targets]
+def display_targets(spec: Spec) -> tuple[App, ...]:
+    systems = [target["system"] for target in spec["targets"]]
     if len(systems) != len(set(systems)):
-        raise ValueError(f"{spec.path} repeats a system")
-    launches = [target for target in spec.targets if target.kind == "launch"]
+        raise ValueError(f"{spec['path']} repeats a system")
+    launches = [target for target in spec["targets"] if target["kind"] == "launch"]
     if len(launches) > 1:
-        raise ValueError(f"{spec.path} has more than one launch target")
-    if launches and launches[0].system != LINUX:
-        raise ValueError(f"{spec.path} launches on {launches[0].system}")
-    directory = Path(spec.path).parent.name
-    names = _names(directory, spec.targets, launches)
+        raise ValueError(f"{spec['path']} has more than one launch target")
+    if launches and launches[0]["system"] != LINUX:
+        raise ValueError(f"{spec['path']} launches on {launches[0]['system']}")
+    directory = Path(spec["path"]).parent.name
+    names = _names(directory, spec["targets"], launches)
     if len(set(names.values())) != len(names):
-        raise ValueError(f"{spec.path} has duplicate names")
-    return tuple(_app_target(spec, target, names[target.system]) for target in spec.targets)
+        raise ValueError(f"{spec['path']} has duplicate names")
+    return tuple(_named_app(spec, target, names[target["system"]]) for target in spec["targets"])
 
 
 def decisions(
     *,
-    head: Mapping[str, AppSpec],
-    base: Mapping[str, AppSpec | None],
+    head: Mapping[str, Spec],
+    base: Mapping[str, Spec | None],
     gui_differs: Mapping[str, bool],
     base_files: Mapping[str, str | None],
     head_files: Mapping[str, str],
     helper_differs: bool,
     base_pins: Mapping[str, Pin],
     head_pins: Mapping[str, Pin],
-) -> tuple[Decision, ...]:
-    named: list[AppTarget] = []
+) -> tuple[Choice, ...]:
+    named: list[App] = []
     for spec in head.values():
         named.extend(display_targets(spec))
-    _unique_names([target.name for target in named])
-    chosen: list[Decision] = []
-    for target in named:
-        chosen.append(
-            _decide(
-                target,
-                head=head,
-                base=base,
-                gui_differs=gui_differs,
-                base_files=base_files,
-                head_files=head_files,
-                helper_differs=helper_differs,
-                base_pins=base_pins,
-                head_pins=head_pins,
-            )
+    _unique_names([target["name"] for target in named])
+    return tuple(
+        _decide(
+            target,
+            head=head,
+            base=base,
+            gui_differs=gui_differs,
+            base_files=base_files,
+            head_files=head_files,
+            helper_differs=helper_differs,
+            base_pins=base_pins,
+            head_pins=head_pins,
         )
-    return tuple(chosen)
+        for target in named
+    )
 
 
 def changed_launches(
     *,
-    head: Mapping[str, AppSpec],
-    base: Mapping[str, AppSpec | None],
+    head: Mapping[str, Spec],
+    base: Mapping[str, Spec | None],
     gui_differs: Mapping[str, bool],
     base_files: Mapping[str, str | None],
     head_files: Mapping[str, str],
@@ -285,10 +297,10 @@ def changed_launches(
     base_pins: Mapping[str, Pin],
     head_pins: Mapping[str, Pin],
     versions: Mapping[str, tuple[str, str]],
-) -> Report:
+) -> tuple[tuple[str, ...], tuple[Job, ...]]:
     lines: list[str] = []
-    launches: list[LaunchJob] = []
-    for decision in decisions(
+    launches: list[Job] = []
+    for item in decisions(
         head=head,
         base=base,
         gui_differs=gui_differs,
@@ -298,32 +310,33 @@ def changed_launches(
         base_pins=base_pins,
         head_pins=head_pins,
     ):
-        target = decision.target
-        if decision.action == "unchanged":
-            lines.append(f"{target.name}: unchanged")
+        target = item["app"]
+        if item["action"] == "unchanged":
+            lines.append(f"{target['name']}: unchanged")
             continue
-        pair = versions.get(target.name)
+        pair = versions.get(target["name"])
         if pair is None:
-            raise ValueError(f"missing versions for {target.name}")
+            raise ValueError(f"missing versions for {target['name']}")
         base_version, head_version = pair
         if base_version == "" or head_version == "":
-            raise ValueError(f"empty version for {target.name}")
+            raise ValueError(f"empty version for {target['name']}")
         if base_version == head_version:
-            lines.append(f"{target.name}: {head_version}")
+            lines.append(f"{target['name']}: {head_version}")
             continue
-        lines.append(f"{target.name}: {base_version} -> {head_version}")
-        if target.kind != "launch":
+        lines.append(f"{target['name']}: {base_version} -> {head_version}")
+        if target["kind"] != "launch":
             continue
-        if target.bin is None:
-            raise ValueError(f"{target.name} has no bin")
-        launches.append(_launch_job(target, target.bin, head_pins))
+        if target["bin"] is None:
+            raise ValueError(f"{target['name']} has no bin")
+        launches.append(_launch_job(target, target["bin"], head_pins))
     lines.sort()
-    launches.sort(key=lambda job: job.name)
-    return Report(tuple(lines), tuple(launches))
+    launches.sort(key=lambda job: job["name"])
+    return tuple(lines), tuple(launches)
 
 
 def flake_url(pin: Pin) -> str:
-    return f"github:{pin.owner}/{pin.repo}/{pin.rev}?narHash={quote(pin.nar_hash, safe='')}"
+    nar_hash = quote(pin["nar_hash"], safe="")
+    return f"github:{pin['owner']}/{pin['repo']}/{pin['rev']}?narHash={nar_hash}"
 
 
 def metadata_expr(root: Path, paths: tuple[str, ...]) -> str:
@@ -342,10 +355,10 @@ def metadata_expr(root: Path, paths: tuple[str, ...]) -> str:
     return f"let\n  gui = import {nix_path(root / 'lib/gui-app.nix')};\nin\n{{\n{fields}\n}}\n"
 
 
-def versions_expr(root: Path, targets: tuple[AppTarget, ...], pins: Mapping[str, Pin]) -> str:
+def versions_expr(root: Path, targets: tuple[App, ...], pins: Mapping[str, Pin]) -> str:
     if not targets:
         raise ValueError("versions_expr needs at least one app")
-    _unique_names([target.name for target in targets])
+    _unique_names([target["name"] for target in targets])
     used = _used_locks(targets, pins)
     fields = "\n".join(_version_field(root, target) for target in targets)
     return (
@@ -360,27 +373,29 @@ def versions_expr(root: Path, targets: tuple[AppTarget, ...], pins: Mapping[str,
     )
 
 
-def build_expr(job: LaunchJob, root: Path) -> str:
-    pins = {item.name: item.pin() for item in job.locks}
-    used = set(pins)
+def build_expr(job: Job, root: Path) -> str:
+    pins = {
+        item["name"]: make_pin(item["owner"], item["repo"], item["rev"], item["nar_hash"])
+        for item in job["locks"]
+    }
     return (
         "let\n"
         f"  gui = import {nix_path(root / 'lib/gui-app.nix')};\n"
-        f"  spec = import {nix_path(_contained(root, job.path))};\n"
-        f"  inputs = {_inputs_attr(pins, used)};\n"
+        f"  spec = import {nix_path(_contained(root, job['path']))};\n"
+        f"  inputs = {_inputs_attr(pins, set(pins))};\n"
         "  pkgs = import inputs.nixpkgs {\n"
-        f"    system = {nix_string(job.system)};\n"
+        f"    system = {nix_string(job['system'])};\n"
         "    config.allowUnfree = true;\n"
         "  };\n"
         "in\n"
         "gui.packageOf {\n"
         "  inherit spec pkgs inputs;\n"
-        f"  system = {nix_string(job.system)};\n"
+        f"  system = {nix_string(job['system'])};\n"
         "}\n"
     )
 
 
-def job_from_json(data: Mapping[str, Any]) -> LaunchJob:
+def job_from_json(data: Mapping[str, Any]) -> Job:
     unknown = set(data) - _JOB_KEYS
     if unknown:
         raise ValueError(f"APP_JOB has unknown keys: {sorted(unknown)}")
@@ -395,62 +410,64 @@ def job_from_json(data: Mapping[str, Any]) -> LaunchJob:
     locks = data.get("locks")
     if not isinstance(locks, list):
         raise ValueError("APP_JOB locks must be a list")
-    return LaunchJob(
+    return make_job(
         _require_str(data, "name"),
         _require_str(data, "path"),
         _require_str(data, "system"),
         _require_str(data, "bin"),
         tuple(args),
         fail_pattern,
-        tuple(_lock_pin(item) for item in locks),
+        tuple(_lock(item) for item in locks),
     )
 
 
 def _decide(
-    target: AppTarget,
+    target: App,
     *,
-    head: Mapping[str, AppSpec],
-    base: Mapping[str, AppSpec | None],
+    head: Mapping[str, Spec],
+    base: Mapping[str, Spec | None],
     gui_differs: Mapping[str, bool],
     base_files: Mapping[str, str | None],
     head_files: Mapping[str, str],
     helper_differs: bool,
     base_pins: Mapping[str, Pin],
     head_pins: Mapping[str, Pin],
-) -> Decision:
-    if target.path not in head or target.path not in base or target.path not in gui_differs:
-        raise ValueError(f"missing records for {target.path}")
-    changed_files = _files_differ(target.files, base_files, head_files)
-    changed_locks = _locks_differ(target.locks, base_pins, head_pins)
-    base_spec = base[target.path]
+) -> Choice:
+    if (
+        target["path"] not in head
+        or target["path"] not in base
+        or target["path"] not in gui_differs
+    ):
+        raise ValueError(f"missing records for {target['path']}")
+    changed_files = _files_differ(target["files"], base_files, head_files)
+    changed_locks = _locks_differ(target["locks"], base_pins, head_pins)
+    base_spec = base[target["path"]]
     if base_spec is None:
         if changed_files:
-            raise ValueError(f"{target.name}: base version unknown")
+            raise ValueError(f"{target['name']}: base version unknown")
         if changed_locks:
-            return Decision(target, "eval", True)
-        return Decision(target, "unchanged", False)
-    base_names = {item.name for item in display_targets(base_spec)}
-    if target.name not in base_names:
-        raise ValueError(f"{target.name}: base version unknown")
-    expression_differs = gui_differs[target.path] or changed_files or helper_differs
+            return {"app": target, "action": "eval", "base_from_head": True}
+        return {"app": target, "action": "unchanged", "base_from_head": False}
+    base_names = {item["name"] for item in display_targets(base_spec)}
+    if target["name"] not in base_names:
+        raise ValueError(f"{target['name']}: base version unknown")
+    expression_differs = gui_differs[target["path"]] or changed_files or helper_differs
     if expression_differs or changed_locks:
-        return Decision(target, "eval", not expression_differs)
-    return Decision(target, "unchanged", False)
+        return {"app": target, "action": "eval", "base_from_head": not expression_differs}
+    return {"app": target, "action": "unchanged", "base_from_head": False}
 
 
-def _names(
-    directory: str, targets: tuple[TargetSpec, ...], launches: list[TargetSpec]
-) -> dict[str, str]:
+def _names(directory: str, targets: tuple[Target, ...], launches: list[Target]) -> dict[str, str]:
     if len(targets) == 1:
-        return {targets[0].system: directory}
+        return {targets[0]["system"]: directory}
     names: dict[str, str] = {}
     if launches:
-        names[launches[0].system] = directory
-        rest = [target for target in targets if target.kind != "launch"]
+        names[launches[0]["system"]] = directory
+        rest = [target for target in targets if target["kind"] != "launch"]
     else:
         rest = list(targets)
     for target in rest:
-        names[target.system] = _side_name(directory, target.system)
+        names[target["system"]] = _side_name(directory, target["system"])
     return names
 
 
@@ -462,34 +479,34 @@ def _side_name(directory: str, system: str) -> str:
     raise ValueError(f"unsupported system {system}")
 
 
-def _app_target(spec: AppSpec, target: TargetSpec, name: str) -> AppTarget:
-    return AppTarget(
-        name,
-        spec.path,
-        target.system,
-        target.kind,
-        spec.locks,
-        spec.files,
-        target.bin,
-        target.args,
-        target.fail_pattern,
-    )
+def _named_app(spec: Spec, target: Target, name: str) -> App:
+    return {
+        "name": name,
+        "path": spec["path"],
+        "system": target["system"],
+        "kind": target["kind"],
+        "locks": spec["locks"],
+        "files": spec["files"],
+        "bin": target["bin"],
+        "args": target["args"],
+        "fail_pattern": target["fail_pattern"],
+    }
 
 
-def _launch_job(target: AppTarget, bin_name: str, head_pins: Mapping[str, Pin]) -> LaunchJob:
-    locks: list[LockPin] = []
-    for name in target.locks:
+def _launch_job(target: App, bin_name: str, head_pins: Mapping[str, Pin]) -> Job:
+    locks: list[Lock] = []
+    for name in target["locks"]:
         pin = head_pins.get(name)
         if pin is None:
             raise ValueError(f"missing pin {name}")
-        locks.append(LockPin(name, pin.owner, pin.repo, pin.rev, pin.nar_hash))
-    return LaunchJob(
-        target.name,
-        target.path,
-        target.system,
+        locks.append(make_lock(name, pin["owner"], pin["repo"], pin["rev"], pin["nar_hash"]))
+    return make_job(
+        target["name"],
+        target["path"],
+        target["system"],
         bin_name,
-        target.args,
-        target.fail_pattern,
+        target["args"],
+        target["fail_pattern"],
         tuple(locks),
     )
 
@@ -521,10 +538,10 @@ def _locks_differ(
     return changed
 
 
-def _used_locks(targets: tuple[AppTarget, ...], pins: Mapping[str, Pin]) -> set[str]:
+def _used_locks(targets: tuple[App, ...], pins: Mapping[str, Pin]) -> set[str]:
     used: set[str] = set()
     for target in targets:
-        for name in target.locks:
+        for name in target["locks"]:
             if name not in LOCKS:
                 raise ValueError(f"unknown lock {name}")
             if name not in pins:
@@ -557,11 +574,11 @@ def _pkgs_by_system() -> str:
     return "  pkgsBySystem = {\n" + "\n".join(bodies) + "\n  };"
 
 
-def _version_field(root: Path, target: AppTarget) -> str:
-    system = nix_string(target.system)
+def _version_field(root: Path, target: App) -> str:
+    system = nix_string(target["system"])
     return (
-        f"  {nix_string(target.name)} = gui.versionOf {{\n"
-        f"    spec = import {nix_path(_contained(root, target.path))};\n"
+        f"  {nix_string(target['name'])} = gui.versionOf {{\n"
+        f"    spec = import {nix_path(_contained(root, target['path']))};\n"
         f"    system = {system};\n"
         f"    pkgs = pkgsBySystem.{system};\n"
         "    inherit inputs;\n"
@@ -569,7 +586,7 @@ def _version_field(root: Path, target: AppTarget) -> str:
     )
 
 
-def _parse_target(path: str, system: Any, body: Any) -> TargetSpec:
+def _parse_target(path: str, system: Any, body: Any) -> Target:
     where = f"{path} targets.{system}"
     if not isinstance(system, str):
         raise ValueError(f"{path} target name is not a string")
@@ -579,7 +596,7 @@ def _parse_target(path: str, system: Any, body: Any) -> TargetSpec:
     if kind == "compare":
         if set(body) != {"kind"}:
             raise ValueError(f"{where} has unexpected keys")
-        return TargetSpec(system, "compare", None, (), None)
+        return make_target(system, "compare", None, (), None)
     if kind != "launch":
         raise ValueError(f"{where} kind is {kind!r}")
     if set(body) != {"kind", "bin", "args", "failPattern"}:
@@ -593,16 +610,16 @@ def _parse_target(path: str, system: Any, body: Any) -> TargetSpec:
     bin_name = body.get("bin")
     if not isinstance(bin_name, str):
         raise ValueError(f"{where} bin must be a string")
-    return TargetSpec(system, "launch", bin_name, tuple(args), fail_pattern)
+    return make_target(system, "launch", bin_name, tuple(args), fail_pattern)
 
 
-def _lock_pin(item: Any) -> LockPin:
+def _lock(item: Any) -> Lock:
     if not isinstance(item, dict):
         raise ValueError("APP_JOB locks must be objects")
     unknown = set(item) - _LOCK_KEYS
     if unknown:
         raise ValueError(f"APP_JOB lock has unknown keys: {sorted(unknown)}")
-    return LockPin(
+    return make_lock(
         _require_str(item, "name"),
         _require_str(item, "owner"),
         _require_str(item, "repo"),

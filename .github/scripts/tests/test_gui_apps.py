@@ -10,18 +10,23 @@ from lib.gui_apps import (
     DARWIN,
     LINUX,
     LOCKS,
-    AppSpec,
-    LaunchJob,
-    LockPin,
+    Job,
+    Lock,
     Pin,
-    Report,
-    TargetSpec,
+    Spec,
+    Target,
     build_expr,
     changed_launches,
     decisions,
     display_targets,
     flake_url,
     job_from_json,
+    job_json,
+    make_job,
+    make_lock,
+    make_pin,
+    make_spec,
+    make_target,
     metadata_expr,
     parse_pin,
     parse_spec,
@@ -69,7 +74,7 @@ BINS = {
 
 
 def pin(rev: str = REV_A, nar_hash: str = NAR_A) -> Pin:
-    return Pin("NixOS", "nixpkgs", rev, nar_hash)
+    return make_pin("NixOS", "nixpkgs", rev, nar_hash)
 
 
 def both_pins(rev: str = REV_A, nar_hash: str = NAR_A) -> dict[str, Pin]:
@@ -84,22 +89,22 @@ def nixpkgs_at(rev: str, nar_hash: str) -> dict[str, Pin]:
 
 def launch(
     system: str, bin_name: str, args: tuple[str, ...] = (), fail: str | None = None
-) -> TargetSpec:
-    return TargetSpec(system, "launch", bin_name, args, fail)
+) -> Target:
+    return make_target(system, "launch", bin_name, args, fail)
 
 
-def compare(system: str) -> TargetSpec:
-    return TargetSpec(system, "compare", None, (), None)
+def compare(system: str) -> Target:
+    return make_target(system, "compare", None, (), None)
 
 
-def chrome_spec() -> AppSpec:
-    return AppSpec(
+def chrome_spec() -> Spec:
+    return make_spec(
         CHROME, ("nixpkgs",), (), (launch(LINUX, "google-chrome-stable", ELECTRON), compare(DARWIN))
     )
 
 
-def discord_spec() -> AppSpec:
-    return AppSpec(
+def discord_spec() -> Spec:
+    return make_spec(
         DISCORD,
         ("nixpkgs-discord",),
         (),
@@ -107,15 +112,15 @@ def discord_spec() -> AppSpec:
     )
 
 
-def asyar_spec() -> AppSpec:
-    return AppSpec(
+def asyar_spec() -> Spec:
+    return make_spec(
         ASYAR, ("nixpkgs",), (MANIFEST, PACKAGE), (launch(LINUX, "asyar"), compare(DARWIN))
     )
 
 
 def report_for(
-    head: dict[str, AppSpec],
-    base: dict[str, AppSpec | None],
+    head: dict[str, Spec],
+    base: dict[str, Spec | None],
     *,
     gui_differs: dict[str, bool],
     base_files: dict[str, str | None] | None = None,
@@ -124,7 +129,7 @@ def report_for(
     base_pins: dict[str, Pin] | None = None,
     head_pins: dict[str, Pin] | None = None,
     versions: dict[str, tuple[str, str]] | None = None,
-) -> Report:
+) -> tuple[tuple[str, ...], tuple[Job, ...]]:
     return changed_launches(
         head=head,
         base=base,
@@ -186,8 +191,8 @@ class LockParseTest(unittest.TestCase):
         text = (ROOT / "flake.lock").read_text(encoding="utf-8")
         for name in LOCKS:
             parsed = parse_pin(text, name)
-            self.assertEqual(parsed.owner, "NixOS")
-            self.assertEqual(parsed.repo, "nixpkgs")
+            self.assertEqual(parsed["owner"], "NixOS")
+            self.assertEqual(parsed["repo"], "nixpkgs")
 
     def test_pins_differ_when_either_lock_changes(self) -> None:
         base = both_pins()
@@ -199,24 +204,24 @@ class LockParseTest(unittest.TestCase):
 
 class NameTest(unittest.TestCase):
     def test_a_launch_keeps_the_directory_and_darwin_gets_a_suffix(self) -> None:
-        names = {target.name for target in display_targets(chrome_spec())}
+        names = {target["name"] for target in display_targets(chrome_spec())}
         self.assertEqual(names, {"chrome", "chrome-macos"})
 
     def test_compare_only_targets_are_named_by_system(self) -> None:
-        spec = AppSpec(PASSWORD, ("nixpkgs",), (), (compare(LINUX), compare(DARWIN)))
-        names = {target.name for target in display_targets(spec)}
+        spec = make_spec(PASSWORD, ("nixpkgs",), (), (compare(LINUX), compare(DARWIN)))
+        names = {target["name"] for target in display_targets(spec)}
         self.assertEqual(names, {"1password-linux", "1password-macos"})
 
     def test_one_target_keeps_the_directory_name(self) -> None:
-        emacs = AppSpec(
+        emacs = make_spec(
             "home-manager/common/apps/editor/emacs/gui.nix",
             ("nixpkgs",),
             (),
             (launch(LINUX, "emacs"),),
         )
-        alt = AppSpec("home-manager/common/apps/alt-tab/gui.nix", (), (), (compare(DARWIN),))
-        self.assertEqual(display_targets(emacs)[0].name, "emacs")
-        self.assertEqual(display_targets(alt)[0].name, "alt-tab")
+        alt = make_spec("home-manager/common/apps/alt-tab/gui.nix", (), (), (compare(DARWIN),))
+        self.assertEqual(display_targets(emacs)[0]["name"], "emacs")
+        self.assertEqual(display_targets(alt)[0]["name"], "alt-tab")
 
     def test_duplicate_names_raise(self) -> None:
         other = "home-manager/common/apps/editor/chrome/gui.nix"
@@ -224,7 +229,7 @@ class NameTest(unittest.TestCase):
             decisions(
                 head={
                     CHROME: chrome_spec(),
-                    other: AppSpec(other, ("nixpkgs",), (), (launch(LINUX, "chrome"),)),
+                    other: make_spec(other, ("nixpkgs",), (), (launch(LINUX, "chrome"),)),
                 },
                 base={CHROME: None, other: None},
                 gui_differs={CHROME: True, other: True},
@@ -300,17 +305,17 @@ class ExprTest(unittest.TestCase):
 
     def test_build_expr_rejects_a_path_outside_the_repo(self) -> None:
         with self.assertRaises(ValueError):
-            LaunchJob("asyar", "../gui.nix", LINUX, "asyar", (), None, (_lock("nixpkgs"),))
+            make_job("asyar", "../gui.nix", LINUX, "asyar", (), None, (_lock("nixpkgs"),))
 
 
 class ChangeSelectionTest(unittest.TestCase):
     def test_a_new_gui_file_with_the_same_inputs_does_not_launch(self) -> None:
-        report = report_for(
+        lines, jobs = report_for(
             {CHROME: chrome_spec()}, {CHROME: None}, gui_differs={CHROME: True}, helper_differs=True
         )
-        self.assertEqual(report.launches, ())
-        self.assertIn("chrome: unchanged", report.lines)
-        self.assertIn("chrome-macos: unchanged", report.lines)
+        self.assertEqual(jobs, ())
+        self.assertIn("chrome: unchanged", lines)
+        self.assertIn("chrome-macos: unchanged", lines)
 
     def test_a_new_gui_file_with_a_changed_source_raises(self) -> None:
         with self.assertRaises(ValueError):
@@ -323,20 +328,20 @@ class ChangeSelectionTest(unittest.TestCase):
             )
 
     def test_a_new_file_launches_when_only_its_lock_changes_the_version(self) -> None:
-        report = report_for(
+        _, jobs = report_for(
             {CHROME: chrome_spec()},
             {CHROME: None},
             gui_differs={CHROME: True},
             head_pins=nixpkgs_at(REV_B, NAR_B),
             versions={"chrome": ("1", "2"), "chrome-macos": ("1", "1")},
         )
-        self.assertEqual([job.name for job in report.launches], ["chrome"])
-        job = report.launches[0]
-        self.assertEqual(job.path, CHROME)
-        self.assertEqual(job.bin, "google-chrome-stable")
-        self.assertEqual(job.args, ELECTRON)
-        self.assertIsNone(job.fail_pattern)
-        self.assertEqual(job.locks[0].rev, REV_B)
+        self.assertEqual([job["name"] for job in jobs], ["chrome"])
+        job = jobs[0]
+        self.assertEqual(job["path"], CHROME)
+        self.assertEqual(job["bin"], "google-chrome-stable")
+        self.assertEqual(job["args"], ELECTRON)
+        self.assertIsNone(job["fail_pattern"])
+        self.assertEqual(job["locks"][0]["rev"], REV_B)
         chosen = decisions(
             head={CHROME: chrome_spec()},
             base={CHROME: None},
@@ -347,46 +352,46 @@ class ChangeSelectionTest(unittest.TestCase):
             base_pins=both_pins(),
             head_pins=nixpkgs_at(REV_B, NAR_B),
         )
-        chrome = next(item for item in chosen if item.target.name == "chrome")
-        self.assertTrue(chrome.base_from_head)
+        chrome = next(item for item in chosen if item["app"]["name"] == "chrome")
+        self.assertTrue(chrome["base_from_head"])
 
     def test_the_same_version_on_a_new_pin_does_not_launch(self) -> None:
-        report = report_for(
+        lines, jobs = report_for(
             {CHROME: chrome_spec(), DISCORD: discord_spec()},
             {CHROME: chrome_spec(), DISCORD: discord_spec()},
             gui_differs={CHROME: False, DISCORD: False},
             head_pins=nixpkgs_at(REV_B, NAR_B),
             versions={"chrome": ("1", "1"), "chrome-macos": ("1", "1")},
         )
-        self.assertEqual(report.launches, ())
-        self.assertIn("chrome: 1", report.lines)
-        self.assertIn("discord: unchanged", report.lines)
+        self.assertEqual(jobs, ())
+        self.assertIn("chrome: 1", lines)
+        self.assertIn("discord: unchanged", lines)
 
     def test_a_darwin_only_version_change_does_not_launch(self) -> None:
-        report = report_for(
+        lines, jobs = report_for(
             {CHROME: chrome_spec()},
             {CHROME: chrome_spec()},
             gui_differs={CHROME: False},
             head_pins=nixpkgs_at(REV_B, NAR_B),
             versions={"chrome": ("1", "1"), "chrome-macos": ("1", "2")},
         )
-        self.assertEqual(report.launches, ())
-        self.assertIn("chrome-macos: 1 -> 2", report.lines)
+        self.assertEqual(jobs, ())
+        self.assertIn("chrome-macos: 1 -> 2", lines)
 
     def test_discord_uses_its_own_lock_and_fail_pattern(self) -> None:
         head_pins = both_pins()
         head_pins["nixpkgs-discord"] = pin(REV_B, NAR_B)
-        report = report_for(
+        lines, jobs = report_for(
             {CHROME: chrome_spec(), DISCORD: discord_spec()},
             {CHROME: chrome_spec(), DISCORD: discord_spec()},
             gui_differs={CHROME: False, DISCORD: False},
             head_pins=head_pins,
             versions={"discord": ("1.0.171", "1.0.172"), "discord-macos": ("0.0.424", "0.0.424")},
         )
-        self.assertEqual([job.name for job in report.launches], ["discord"])
-        self.assertEqual(report.launches[0].fail_pattern, "fatal: Error:")
-        self.assertEqual(report.launches[0].locks[0].name, "nixpkgs-discord")
-        self.assertIn("chrome: unchanged", report.lines)
+        self.assertEqual([job["name"] for job in jobs], ["discord"])
+        self.assertEqual(jobs[0]["fail_pattern"], "fatal: Error:")
+        self.assertEqual(jobs[0]["locks"][0]["name"], "nixpkgs-discord")
+        self.assertIn("chrome: unchanged", lines)
 
     def test_a_missing_eval_version_raises(self) -> None:
         with self.assertRaises(ValueError):
@@ -398,7 +403,7 @@ class ChangeSelectionTest(unittest.TestCase):
             )
 
     def test_asyar_launches_from_the_head_nixpkgs_pin(self) -> None:
-        report = report_for(
+        _, jobs = report_for(
             {ASYAR: asyar_spec()},
             {ASYAR: asyar_spec()},
             gui_differs={ASYAR: False},
@@ -408,12 +413,12 @@ class ChangeSelectionTest(unittest.TestCase):
             head_pins=both_pins(REV_B, NAR_B),
             versions={"asyar": ("0.1.2", "0.1.3"), "asyar-macos": ("0.1.2", "0.1.3")},
         )
-        self.assertEqual([job.name for job in report.launches], ["asyar"])
-        job = report.launches[0]
-        self.assertEqual(job.path, ASYAR)
-        self.assertEqual(job.locks[0].rev, REV_B)
-        self.assertEqual(job.bin, "asyar")
-        self.assertEqual(job.args, ())
+        self.assertEqual([job["name"] for job in jobs], ["asyar"])
+        job = jobs[0]
+        self.assertEqual(job["path"], ASYAR)
+        self.assertEqual(job["locks"][0]["rev"], REV_B)
+        self.assertEqual(job["bin"], "asyar")
+        self.assertEqual(job["args"], ())
 
     def test_a_changed_expression_uses_each_sides_tree(self) -> None:
         chosen = decisions(
@@ -426,12 +431,12 @@ class ChangeSelectionTest(unittest.TestCase):
             base_pins=both_pins(),
             head_pins=both_pins(),
         )
-        chrome = next(item for item in chosen if item.target.name == "chrome")
-        self.assertEqual(chrome.action, "eval")
-        self.assertFalse(chrome.base_from_head)
+        chrome = next(item for item in chosen if item["app"]["name"] == "chrome")
+        self.assertEqual(chrome["action"], "eval")
+        self.assertFalse(chrome["base_from_head"])
 
     def test_a_missing_base_target_raises(self) -> None:
-        base = AppSpec(CHROME, ("nixpkgs",), (), (compare(DARWIN),))
+        base = make_spec(CHROME, ("nixpkgs",), (), (compare(DARWIN),))
         with self.assertRaises(ValueError):
             report_for(
                 {CHROME: chrome_spec()},
@@ -451,13 +456,13 @@ class JobJsonTest(unittest.TestCase):
             None,
             "nixpkgs",
         )
-        self.assertEqual(job_from_json(job.to_json()), job)
+        self.assertEqual(job_from_json(job_json(job)), job)
 
     def test_rejects_unknown_keys_a_non_linux_system_and_an_empty_pattern(self) -> None:
         job = _job(
             "emacs", "home-manager/common/apps/editor/emacs/gui.nix", "emacs", (), None, "nixpkgs"
         )
-        body = job.to_json()
+        body = job_json(job)
         body["extra"] = 1
         with self.assertRaises(ValueError):
             job_from_json(body)
@@ -534,8 +539,8 @@ class GithubOutputTest(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), "keep=1\nmatrix=[]\n")
 
 
-def _lock(name: str, rev: str = REV_A, nar_hash: str = NAR_A) -> LockPin:
-    return LockPin(name, "NixOS", "nixpkgs", rev, nar_hash)
+def _lock(name: str, rev: str = REV_A, nar_hash: str = NAR_A) -> Lock:
+    return make_lock(name, "NixOS", "nixpkgs", rev, nar_hash)
 
 
 def _job(
@@ -547,8 +552,8 @@ def _job(
     lock: str,
     rev: str = REV_A,
     nar_hash: str = NAR_A,
-) -> LaunchJob:
-    return LaunchJob(name, path, LINUX, bin_name, args, fail, (_lock(lock, rev, nar_hash),))
+) -> Job:
+    return make_job(name, path, LINUX, bin_name, args, fail, (_lock(lock, rev, nar_hash),))
 
 
 if __name__ == "__main__":

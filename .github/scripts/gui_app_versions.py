@@ -14,15 +14,16 @@ from lib.app_start import start_app
 from lib.gui_apps import (
     GUI_PATH,
     LOCKS,
-    AppSpec,
-    AppTarget,
-    Decision,
-    LaunchJob,
+    App,
+    Choice,
+    Job,
     Pin,
+    Spec,
     build_expr,
     changed_launches,
     decisions,
     job_from_json,
+    job_json,
     metadata_expr,
     parse_pin,
     parse_spec,
@@ -60,7 +61,7 @@ def compare_command() -> None:
     if helper_head is None:
         raise RuntimeError(f"{HELPER} is not in {head}")
     helper_differs = helper_base != helper_head
-    base_specs: dict[str, AppSpec | None] = {}
+    base_specs: dict[str, Spec | None] = {}
     gui_differs: dict[str, bool] = {}
     need_base: list[str] = []
     for path in head_paths:
@@ -109,7 +110,7 @@ def compare_command() -> None:
         base_pins=base_pins,
         head_pins=head_pins,
     )
-    report = changed_launches(
+    lines, launches = changed_launches(
         head=head_specs,
         base=base_specs,
         gui_differs=gui_differs,
@@ -120,18 +121,16 @@ def compare_command() -> None:
         head_pins=head_pins,
         versions=eval_versions(chosen, base_pins, head_pins),
     )
-    for line in report.lines:
+    for line in lines:
         print(line)
-    github_output(
-        "matrix", json.dumps([job.to_json() for job in report.launches], separators=(",", ":"))
-    )
+    github_output("matrix", json.dumps([job_json(job) for job in launches], separators=(",", ":")))
 
 
 def run_command() -> None:
     job = job_from_env()
     seconds = required_seconds()
     out = nix_build(build_expr(job, Path.cwd()))
-    binary = Path(out) / "bin" / job.bin
+    binary = Path(out) / "bin" / job["bin"]
     if not binary.is_file():
         raise RuntimeError(f"missing {binary}")
     home = Path(tempfile.mkdtemp(prefix="app-start-home-"))
@@ -142,24 +141,26 @@ def run_command() -> None:
     env["XDG_RUNTIME_DIR"] = str(runtime)
     env["LIBGL_ALWAYS_SOFTWARE"] = "1"
     env.pop("WAYLAND_DISPLAY", None)
-    command = ["xvfb-run", "-a", "dbus-run-session", "--", str(binary), *job.args]
+    command = ["xvfb-run", "-a", "dbus-run-session", "--", str(binary), *job["args"]]
     print(" ".join(command))
     try:
-        print(start_app(command, seconds, job.fail_pattern, env))
+        print(start_app(command, seconds, job["fail_pattern"], env))
     finally:
         shutil.rmtree(home)
         shutil.rmtree(runtime)
 
 
 def eval_versions(
-    chosen: tuple[Decision, ...],
+    chosen: tuple[Choice, ...],
     base_pins: dict[str, Pin],
     head_pins: dict[str, Pin],
 ) -> dict[str, tuple[str, str]]:
-    head_targets = [item.target for item in chosen if item.action == "eval"]
-    base_on_head = [item.target for item in chosen if item.action == "eval" and item.base_from_head]
+    head_targets = [item["app"] for item in chosen if item["action"] == "eval"]
+    base_on_head = [
+        item["app"] for item in chosen if item["action"] == "eval" and item["base_from_head"]
+    ]
     base_on_base = [
-        item.target for item in chosen if item.action == "eval" and not item.base_from_head
+        item["app"] for item in chosen if item["action"] == "eval" and not item["base_from_head"]
     ]
     head_versions = eval_tree(Path.cwd(), head_targets, head_pins)
     base_versions = eval_tree(Path.cwd(), base_on_head, base_pins)
@@ -175,19 +176,19 @@ def eval_versions(
         base_versions.update(from_base)
     versions: dict[str, tuple[str, str]] = {}
     for target in head_targets:
-        base_version = base_versions.get(target.name)
-        head_version = head_versions.get(target.name)
+        base_version = base_versions.get(target["name"])
+        head_version = head_versions.get(target["name"])
         if base_version is None or head_version is None:
-            raise RuntimeError(f"nix eval missing {target.name}")
-        versions[target.name] = (base_version, head_version)
+            raise RuntimeError(f"nix eval missing {target['name']}")
+        versions[target["name"]] = (base_version, head_version)
     return versions
 
 
-def eval_tree(root: Path, targets: list[AppTarget], pins: dict[str, Pin]) -> dict[str, str]:
+def eval_tree(root: Path, targets: list[App], pins: dict[str, Pin]) -> dict[str, str]:
     if not targets:
         return {}
     parsed = nix_json(versions_expr(root, tuple(targets), pins))
-    if set(parsed) != {target.name for target in targets}:
+    if set(parsed) != {target["name"] for target in targets}:
         raise RuntimeError(f"version keys disagree: {sorted(parsed)}")
     versions: dict[str, str] = {}
     for name, value in parsed.items():
@@ -197,7 +198,7 @@ def eval_tree(root: Path, targets: list[AppTarget], pins: dict[str, Pin]) -> dic
     return versions
 
 
-def job_from_env() -> LaunchJob:
+def job_from_env() -> Job:
     raw = os.environ.get("APP_JOB")
     if raw is None or raw == "":
         raise RuntimeError("APP_JOB is not set")
@@ -252,22 +253,20 @@ def git_paths(sha: str) -> tuple[str, ...]:
     return tuple(sorted(line for line in result.stdout.splitlines() if GUI_PATH.fullmatch(line)))
 
 
-def _specs(root: Path, paths: tuple[str, ...]) -> dict[str, AppSpec]:
+def _specs(root: Path, paths: tuple[str, ...]) -> dict[str, Spec]:
     parsed = nix_json(metadata_expr(root, paths))
     if set(parsed) != set(paths):
         raise RuntimeError("metadata keys disagree with gui.nix paths")
     return {path: parse_spec(path, parsed[path]) for path in paths}
 
 
-def _file_paths(
-    head_specs: dict[str, AppSpec], base_specs: dict[str, AppSpec | None]
-) -> tuple[str, ...]:
+def _file_paths(head_specs: dict[str, Spec], base_specs: dict[str, Spec | None]) -> tuple[str, ...]:
     found: set[str] = set()
     for spec in head_specs.values():
-        found.update(spec.files)
+        found.update(spec["files"])
     for base_spec in base_specs.values():
         if base_spec is not None:
-            found.update(base_spec.files)
+            found.update(base_spec["files"])
     return tuple(sorted(found))
 
 
