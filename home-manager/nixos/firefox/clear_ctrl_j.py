@@ -1,6 +1,5 @@
 import configparser
 import json
-import sys
 import tempfile
 from pathlib import Path
 
@@ -16,7 +15,7 @@ def default_profile() -> Path:
         if parser.get(section, "IsRelative") == "1":
             return Path.home() / ".mozilla/firefox" / path
         return path
-    sys.exit("firefox profiles.ini has no default profile")
+    raise SystemExit("firefox profiles.ini has no default profile")
 
 
 def main() -> None:
