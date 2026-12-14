@@ -153,6 +153,19 @@
         });
       };
 
+      packages = forAllSystems (
+        system:
+        let
+          discordPkgs = import inputs.nixpkgs-discord {
+            inherit system;
+            config.allowUnfree = true;
+          };
+        in
+        nixpkgs.lib.optionalAttrs discordPkgs.stdenv.hostPlatform.isLinux {
+          discord = discordPkgs.discord;
+        }
+      );
+
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-tree);
 
       devShells = forAllSystems (

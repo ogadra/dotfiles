@@ -1,0 +1,49 @@
+name: App start
+on:
+  pull_request:
+    paths:
+      - flake.nix
+      - flake.lock
+      - home-manager/common/apps/discord/**
+      - .github/workflows/app-start.yml
+      - .github/scripts/check_app_start.py
+      - .github/scripts/lib/app_start.py
+      - .github/scripts/tests/test_app_start.py
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        with:
+          determinate: false
+      - name: Allow user namespaces
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Install a virtual display
+        run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11
+      - name: Build Discord
+        run: nix build --print-out-paths .#discord | tee "$RUNNER_TEMP/discord-path"
+      - name: Launch Discord
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/runtime"
+          install -d "$RUNNER_TEMP/discord-home"
+          export XDG_RUNTIME_DIR="$RUNNER_TEMP/runtime"
+          export HOME="$RUNNER_TEMP/discord-home"
+          unset WAYLAND_DISPLAY
+          discord=$(cat "$RUNNER_TEMP/discord-path")
+          dbus-run-session -- xvfb-run -a python3 .github/scripts/check_app_start.py \
+            --seconds 30 \
+            --fail-pattern 'fatal: Error:' \
+            -- "$discord/bin/discord" \
+            --disable-gpu \
+            --disable-dev-shm-usage \
+            --no-sandbox
