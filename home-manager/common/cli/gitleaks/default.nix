@@ -13,11 +13,14 @@ in
 
   home.sessionVariables.GITLEAKS_CONFIG = gitleaksConfig;
 
-  home.activation.gitleaksConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    ghq_root="$(${pkgs.ghq}/bin/ghq root 2>/dev/null || true)"
-    if [ -n "$ghq_root" ] && [ -f "$ghq_root/${gitleaksRelPath}" ]; then
-      run mkdir -p "$(dirname "${gitleaksConfig}")"
-      run cp -f "$ghq_root/${gitleaksRelPath}" "${gitleaksConfig}"
-    fi
-  '';
+  home.activation.gitleaksConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    builtins.replaceStrings [ "@ghq@" "@gitleaksRelPath@" "@gitleaksConfig@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.ghq)
+        (gitleaksRelPath)
+        (gitleaksConfig)
+      ]
+    ) (builtins.readFile ./gitleaksConfig.sh)
+  );
 }

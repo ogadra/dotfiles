@@ -1,6 +1,9 @@
 { config, ... }:
 {
-  security.sudo.extraConfig = ''
-    ${config.system.primaryUser} ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1
-  '';
+  security.sudo.extraConfig = builtins.replaceStrings [ "@primaryUser@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.system.primaryUser)
+    ]
+  ) (builtins.readFile ./sudo-extra.conf);
 }

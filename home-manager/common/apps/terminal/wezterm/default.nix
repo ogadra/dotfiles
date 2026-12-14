@@ -17,27 +17,8 @@ let
   # Super sits where the macOS Option key does, so herdr's Alt chords keep the same physical keys on both platforms
   option = if isLinux then "SUPER" else "ALT";
   # macOS already sends Option+letter as Alt+letter; Linux turns Super+letter into kitty Alt reports: CSI codepoint ; 3 u
-  optionLetters =
-    if isLinux then
-      ''
-        for code = string.byte('a'), string.byte('z') do
-          table.insert(config.keys, {
-            key = string.char(code),
-            mods = 'SUPER',
-            action = act.SendString(string.format('\x1b[%d;3u', code)),
-          })
-        end
-      ''
-    else
-      "";
-  altCompose =
-    if isLinux then
-      ""
-    else
-      ''
-        config.send_composed_key_when_left_alt_is_pressed = false
-        config.send_composed_key_when_right_alt_is_pressed = false
-      '';
+  optionLetters = if isLinux then (builtins.readFile ./option-letters.lua) else "";
+  altCompose = if isLinux then "" else (builtins.readFile ./alt-compose.lua);
 
   blurConfig =
     if isLinux then
@@ -107,26 +88,6 @@ in
 
   programs.wezterm = {
     enable = true;
-    extraConfig = ''
-      local wezterm = require 'wezterm'
-      local color = require 'color'
-      local tab_bar = require 'tab-bar'
-      local window = require 'window'
-      local keybinds = require 'keybinds'
-      local background = require 'background'
-      local render = require 'render'
-      local focus = require 'focus'
-      local config = {}
-
-      color.apply_to_config(config, wezterm)
-      tab_bar.apply_to_config(config, wezterm)
-      window.apply_to_config(config, wezterm)
-      keybinds.apply_to_config(config, wezterm)
-      background.apply_to_config(config, wezterm)
-      render.apply_to_config(config, wezterm)
-      focus.apply_to_config(config, wezterm)
-
-      return config
-    '';
+    extraConfig = builtins.readFile ./extra-config.lua;
   };
 }

@@ -5,10 +5,7 @@ let
     pname = "code";
     paths = [ pkgs.vscode ];
     buildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/code \
-        --append-flags "--enable-wayland-ime"
-    '';
+    postBuild = builtins.readFile ./postBuild.sh;
     inherit (pkgs.vscode) version;
     meta.mainProgram = "code";
   };

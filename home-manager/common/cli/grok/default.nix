@@ -14,20 +14,12 @@ let
     paths = [ grok-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     # 1 is truthy: any value other than 0/false/off/no/empty skips the launch-time self-update.
-    postBuild = ''
-      wrapProgram $out/bin/grok \
-        --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.grok/config/.gitconfig}"' \
-        --set-default GIT_CONFIG_SYSTEM /dev/null \
-        --set CO_AUTHOR "Grok <304785771+grokkybara[bot]@users.noreply.github.com>" \
-        --set GROK_DISABLE_AUTOUPDATER 1 \
-        ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
-      wrapProgram $out/bin/agent \
-        --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.grok/config/.gitconfig}"' \
-        --set-default GIT_CONFIG_SYSTEM /dev/null \
-        --set CO_AUTHOR "Grok <304785771+grokkybara[bot]@users.noreply.github.com>" \
-        --set GROK_DISABLE_AUTOUPDATER 1 \
-        ${lib.optionalString (!isucon) "--set HK_PROFILE llm-agent"}
-    '';
+    postBuild = builtins.replaceStrings [ "@hkProfile@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+      ]
+    ) (builtins.readFile ./postBuild.sh);
   };
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
@@ -41,10 +33,17 @@ let
     if isucon then
       agentsMd
     else
-      pkgs.runCommand "grok-AGENTS.md" { } ''
-        ${pkgs.python3}/bin/python ${./scripts/splice-rtk.py} \
-          ${agentsMd} ${../rtk/RTK.md} "$out"
-      '';
+      pkgs.runCommand "grok-AGENTS.md" { } (
+        builtins.replaceStrings [ "@python3@" "@splice-rtk@" "@agentsMd@" "@RTK@" ] (map
+          (import ../../../../lib/coerce-string.nix)
+          [
+            (pkgs.python3)
+            (./scripts/splice-rtk.py)
+            (agentsMd)
+            (../rtk/RTK.md)
+          ]
+        ) (builtins.readFile ./agentsMdText.sh)
+      );
   tomlStringList =
     items:
     if items == [ ] then

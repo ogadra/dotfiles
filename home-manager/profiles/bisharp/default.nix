@@ -41,6 +41,7 @@ let
   ];
 
   nixDesktopConfigs = [
+    ../../nixos/firefox
     ../../nixos/kwin
     ../../nixos/mouse
     ../../nixos/klipper

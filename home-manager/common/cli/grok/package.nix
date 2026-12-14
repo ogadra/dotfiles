@@ -31,15 +31,19 @@ let
       };
     }
     .${stdenv.hostPlatform.system};
-  rg = runCommand "ripgrep-${rgVersion}-${rgAsset.triple}" { } ''
-    tar -xzf ${
-      fetchurl {
-        url = "https://github.com/BurntSushi/ripgrep/releases/download/${rgVersion}/ripgrep-${rgVersion}-${rgAsset.triple}.tar.gz";
-        hash = rgAsset.hash;
-      }
-    }
-    install -D ripgrep-${rgVersion}-${rgAsset.triple}/rg $out/rg
-  '';
+  rg = runCommand "ripgrep-${rgVersion}-${rgAsset.triple}" { } (
+    builtins.replaceStrings [ "@src@" "@rgVersion@" "@triple@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (fetchurl {
+          url = "https://github.com/BurntSushi/ripgrep/releases/download/${rgVersion}/ripgrep-${rgVersion}-${rgAsset.triple}.tar.gz";
+          hash = rgAsset.hash;
+        })
+        (rgVersion)
+        (rgAsset.triple)
+      ]
+    ) (builtins.readFile ./rg.sh)
+  );
 in
 rustPlatform.buildRustPackage {
   pname = "grok";
@@ -97,10 +101,7 @@ rustPlatform.buildRustPackage {
   # Tests still assert the chords emacs-keys.patch removes.
   doCheck = false;
 
-  postInstall = ''
-    mv "$out/bin/xai-grok-pager" "$out/bin/grok"
-    ln -s grok "$out/bin/agent"
-  '';
+  postInstall = builtins.readFile ./postInstall.sh;
 
   meta = {
     description = "Grok Build CLI";

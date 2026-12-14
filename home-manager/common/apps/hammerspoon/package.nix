@@ -19,12 +19,7 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ unzip ];
   sourceRoot = "Hammerspoon.app";
 
-  installPhase = ''
-    runHook preInstall
-    mkdir -p "$out/Applications/Hammerspoon.app"
-    cp -R . "$out/Applications/Hammerspoon.app"
-    runHook postInstall
-  '';
+  installPhase = builtins.readFile ./installPhase.sh;
 
   dontFixup = true;
 
