@@ -1,8 +1,8 @@
-_stamp="@0@/dotfiles/apps/raycast.version"
-if [ ! -d "/Applications/Raycast.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@1@" ]; then
+_stamp="@stateHome@/dotfiles/apps/raycast.version"
+if [ ! -d "/Applications/Raycast.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@version@" ]; then
   _dmg=$(mktemp /tmp/raycast-XXXXXX.dmg)
-  /usr/bin/curl -L -o "$_dmg" "@2@"
-  echo "@3@  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
+  /usr/bin/curl -L -o "$_dmg" "@dmgUrl@"
+  echo "@dmgSha256@  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
   _mnt=$(/usr/bin/mktemp -d /tmp/raycast-mnt-XXXXXX)
   /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -nobrowse -quiet
   /bin/rm -rf "/Applications/Raycast.app"
@@ -11,5 +11,5 @@ if [ ! -d "/Applications/Raycast.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)"
   /usr/bin/hdiutil detach "$_mnt" -quiet
   rm -f "$_dmg"
   /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
-  printf '%s\n' "@4@" > "$_stamp"
+  printf '%s\n' "@version@" > "$_stamp"
 fi

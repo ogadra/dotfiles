@@ -10,7 +10,7 @@ let
 
   # runCommand skips fixup, which would otherwise patchelf and strip the bundled relocatable CPython
   strataControl = pkgs.runCommand "strata-control-${componentVersion}" { } (
-    builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+    builtins.replaceStrings [ "@src@" ] (map (import ../../../../lib/coerce-string.nix) [
       (pkgs.fetchurl {
         url = "${releaseUrl}/strata-control-${componentVersion}-linux-x86_64.tar.gz";
         hash = "sha256-UHg9L6bG6Y6b3I1PZq0HBwax4fPl4ngsxZ/V2r2UiOg=";
@@ -31,7 +31,8 @@ let
 
   # The updater rejects feed entries whose real path leaves the feed folder, so copy the files instead of symlinking them
   strataFeed = pkgs.runCommand "strata-feed-${version}" { } (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+    builtins.replaceStrings [ "@feed@" "@signature@" "@engine@" "@engineFolder@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (pkgs.fetchurl {
           url = "${releaseUrl}/strata-feed.json";
@@ -62,11 +63,11 @@ let
   memoryHigh = "42G";
 
   strataServeInner = pkgs.writeShellScript "strata-serve-inner" (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+    builtins.replaceStrings [ "@strataCli@" "@dataDir@" "@servePort@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (strataCli)
         (dataDir)
-        (strataCli)
         (toString servePort)
       ]
     ) (builtins.readFile ./strata-serve-inner.sh)
@@ -76,7 +77,8 @@ let
   strataServe = pkgs.writeShellApplication {
     name = "strata-serve";
     runtimeInputs = [ pkgs.systemd ];
-    text = builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix)
+    text = builtins.replaceStrings [ "@memoryHigh@" "@memoryMax@" "@strataServeInner@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (memoryHigh)
         (memoryMax)
@@ -93,9 +95,12 @@ in
 
   # Hand the pinned feed to Strata's own updater rather than unpacking into components/, and only while no engine exists since a newer accepted feed refuses this one
   home.activation.installStrataEngine = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (strataCli)
-      (strataFeed)
-    ]) (builtins.readFile ./installStrataEngine.sh)
+    builtins.replaceStrings [ "@strataCli@" "@strataFeed@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (strataCli)
+        (strataFeed)
+      ]
+    ) (builtins.readFile ./installStrataEngine.sh)
   );
 }

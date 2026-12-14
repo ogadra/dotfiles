@@ -2,7 +2,7 @@
 let
   # Alt+V paste, which xremap turns into Ctrl+V; 56=Alt and 47=V
   cliphist-paste = pkgs.writeScriptBin "cliphist-paste" (
-    builtins.replaceStrings [ "@0@" ] (map (import ../../../lib/coerce-string.nix) [
+    builtins.replaceStrings [ "@bash@" ] (map (import ../../../lib/coerce-string.nix) [
       (pkgs.bash)
     ]) (builtins.readFile ./paste.sh)
   );

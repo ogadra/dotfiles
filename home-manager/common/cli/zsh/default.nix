@@ -9,10 +9,9 @@
       # agent() must live in .zshenv so `zsh -c` callers (which skip .zshrc) see it.
       + builtins.readFile ./agent.zsh;
 
-    initContent = builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" "@5@" ] (map
+    initContent = builtins.replaceStrings [ "@gomi@" "@clipboard@" "@fzf@" "@gnused@" "@fish@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
-        (pkgs.gomi)
         (pkgs.gomi)
         (if pkgs.stdenv.hostPlatform.isLinux then "wl-copy" else "pbcopy")
         (config.programs.fzf.package)

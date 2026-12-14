@@ -13,8 +13,7 @@ let
   # /proc/stat counts since boot, so CPU is the busy share of a one-second delta; awk is a parameter because the remote host has no Nix store path
   linuxLoad =
     awk:
-    (builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (awk)
+    (builtins.replaceStrings [ "@awk@" ] (map (import ../../../../lib/coerce-string.nix) [
       (awk)
     ]) (builtins.readFile ./linuxLoad.sh));
 
@@ -29,25 +28,30 @@ let
 
   # Rebuilds the active pane's ssh invocation without its remote command; `dest` prints the destination, `exec CMD` runs CMD there
   sshRun = pkgs.writeShellScript "herdr-ssh-run" (
-    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (
-        if pkgs.stdenv.hostPlatform.isLinux then
-          ''mapfile -d "" -t argv </proc/"$pid"/cmdline''
-        else
-          # macOS has no /proc; ps joins argv with spaces, so arguments that contain spaces split apart
-          ''read -r -a argv <<<"$(/bin/ps -p "$pid" -o args=)"''
-      )
-      (pkgs.openssh)
-    ]) (builtins.readFile ./herdr-ssh-run.sh)
+    builtins.replaceStrings [ "@readArgv@" "@openssh@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (
+          if pkgs.stdenv.hostPlatform.isLinux then
+            ''mapfile -d "" -t argv </proc/"$pid"/cmdline''
+          else
+            # macOS has no /proc; ps joins argv with spaces, so arguments that contain spaces split apart
+            ''read -r -a argv <<<"$(/bin/ps -p "$pid" -o args=)"''
+        )
+        (pkgs.openssh)
+      ]
+    ) (builtins.readFile ./herdr-ssh-run.sh)
   );
 
   # Herdr strips escape sequences from command entries, so emit plain text; storage reads the home volume because the macOS root is the sealed system snapshot
   loadSegment = pkgs.writeShellScript "herdr-load-segment" (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (sshRun)
-      (remoteLoad)
-      (if pkgs.stdenv.hostPlatform.isLinux then linuxLoad "${pkgs.gawk}/bin/awk" else darwinLoad)
-    ]) (builtins.readFile ./herdr-load-segment.sh)
+    builtins.replaceStrings [ "@sshRun@" "@remoteLoad@" "@osLoad@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (sshRun)
+        (remoteLoad)
+        (if pkgs.stdenv.hostPlatform.isLinux then linuxLoad "${pkgs.gawk}/bin/awk" else darwinLoad)
+      ]
+    ) (builtins.readFile ./herdr-load-segment.sh)
   );
 
   # Prints nothing outside ssh, so herdr drops the segment along with its separator
@@ -57,8 +61,7 @@ let
 
   # The remote's own name when it answers, else the destination the pane's ssh was given
   hostSegment = pkgs.writeShellScript "herdr-host-segment" (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (sshRun)
+    builtins.replaceStrings [ "@sshRun@" "@profile@" ] (map (import ../../../../lib/coerce-string.nix) [
       (sshRun)
       (lib.escapeShellArg profile)
     ]) (builtins.readFile ./herdr-host-segment.sh)
@@ -66,17 +69,20 @@ let
 
   # Publish the session name as a wezterm user var so its keybinds can drive this window's session; OSC 1337 takes a base64 value
   sessionExec = pkgs.writeShellScript "herdr-session-exec" (
-    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (pkgs.coreutils)
-      (herdrBin)
-    ]) (builtins.readFile ./herdr-session-exec.sh)
+    builtins.replaceStrings [ "@coreutils@" "@herdrBin@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.coreutils)
+        (herdrBin)
+      ]
+    ) (builtins.readFile ./herdr-session-exec.sh)
   );
 
   # Herdr's players take no volume flag, so the gain is baked into the file; 0.267 is a linear amplitude factor, about -11.5dB
   quietSound =
     src:
     pkgs.runCommand "quiet-${baseNameOf src}" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; } (
-      builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+      builtins.replaceStrings [ "@src@" ] (map (import ../../../../lib/coerce-string.nix) [
         (src)
       ]) (builtins.readFile ./quiet-sound.sh)
     );
@@ -250,11 +256,11 @@ in
     };
   };
 
-  programs.fish.interactiveShellInit = builtins.replaceStrings [ "@0@" "@1@" ] (map
-    (import ../../../../lib/coerce-string.nix)
-    [
-      (../../modules/llm-agent/scripts/herdr-name-tab.sh)
-      (sessionExec)
-    ]
-  ) (builtins.readFile ./interactiveShellInit.fish);
+  programs.fish.interactiveShellInit =
+    builtins.replaceStrings [ "@herdr-name-tab@" "@sessionExec@" ]
+      (map (import ../../../../lib/coerce-string.nix) [
+        (../../modules/llm-agent/scripts/herdr-name-tab.sh)
+        (sessionExec)
+      ])
+      (builtins.readFile ./interactiveShellInit.fish);
 }

@@ -2,7 +2,7 @@ set -u
 mode=$1
 shift
 pid=${HERDR_ACTIVE_PANE_SSH_PID:?}
-@0@
+@readArgv@
 opts=()
 dest=
 set -- "${argv[@]:1}" "$@"
@@ -48,4 +48,4 @@ fi
 control_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/herdr-ssh"
 mkdir -p -m 700 "$control_dir"
 # Only the arguments the pane's ssh received after its destination are dropped, which are the remote command
-exec @1@/bin/ssh -o BatchMode=yes -o ConnectTimeout=3 -o ControlMaster=auto -o "ControlPath=$control_dir/%C" -o ControlPersist=60 "${opts[@]}" "$dest" "${@: -1}"
+exec @openssh@/bin/ssh -o BatchMode=yes -o ConnectTimeout=3 -o ControlMaster=auto -o "ControlPath=$control_dir/%C" -o ControlPersist=60 "${opts[@]}" "$dest" "${@: -1}"

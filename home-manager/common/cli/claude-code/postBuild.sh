@@ -3,4 +3,4 @@ wrapProgram $out/bin/claude \
   --set-default GIT_CONFIG_SYSTEM /dev/null \
   --set-default NODE_EXTRA_CA_CERTS /etc/ssl/certs/ca-certificates.crt \
   --set CO_AUTHOR "Claude <noreply@anthropic.com>" \
-  @0@
+  @hkProfile@

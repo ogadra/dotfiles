@@ -1,3 +1,3 @@
-nix copy --to 'file://@0@?compression=zstd' \
+nix copy --to 'file://@archiveDir@?compression=zstd' \
   /nix/var/nix/profiles/system-*-link \
-  /home/@1@/.local/state/nix/profiles/*-link
+  /home/@username@/.local/state/nix/profiles/*-link

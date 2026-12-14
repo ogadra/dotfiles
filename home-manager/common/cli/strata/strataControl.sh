@@ -1,2 +1,2 @@
 mkdir -p $out
-tar -xzf @0@ -C $out
+tar -xzf @src@ -C $out

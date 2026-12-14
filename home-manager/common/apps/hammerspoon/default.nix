@@ -19,12 +19,12 @@ in
   xdg.configFile."hammerspoon/window.lua".source = ./window.lua;
 
   home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+    builtins.replaceStrings [ "@stateHome@" "@version@" "@hammerspoon@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (config.xdg.stateHome)
         (hammerspoon.version)
         (hammerspoon)
-        (hammerspoon.version)
       ]
     ) (builtins.readFile ./copyHammerspoon.sh)
   );

@@ -4,7 +4,7 @@ let
   json = lib.escapeShellArg (builtins.toJSON nixValues);
   jq = "${pkgs.jq}/bin/jq";
 in
-(builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ./coerce-string.nix) [
+(builtins.replaceStrings [ "@path@" "@json@" "@jq@" ] (map (import ./coerce-string.nix) [
   (path)
   (json)
   (jq)

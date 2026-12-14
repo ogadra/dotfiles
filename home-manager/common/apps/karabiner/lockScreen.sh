@@ -1,1 +1,1 @@
-$CC @0@ -o $out
+$CC @lock-screen@ -o $out

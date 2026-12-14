@@ -108,21 +108,20 @@ in
   };
 
   home.activation.installAltTab = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (config.xdg.stateHome)
         (version)
         (zipUrl)
         (zipSha256)
-        (version)
       ]
     ) (builtins.readFile ./installAltTab.sh)
   );
 
   # Shortcuts are NSKeyedArchiver blobs that targets.darwin.defaults cannot write, so import the plist after writeBoundary, which is where that option has already been applied
   home.activation.altTabShortcuts = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+    builtins.replaceStrings [ "@alt-tab-plist@" ] (map (import ../../../../lib/coerce-string.nix) [
       (./com.lwouis.alt-tab-macos.plist)
     ]) (builtins.readFile ./altTabShortcuts.sh)
   );

@@ -1,2 +1,2 @@
-@0@/bin/jq -r '.tool_input.command // ""' \
-  | @1@/bin/bash @2@
+@jq@/bin/jq -r '.tool_input.command // ""' \
+  | @bash@/bin/bash @block-herdr-workspace@

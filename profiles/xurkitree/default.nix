@@ -50,7 +50,7 @@ in
   networking.hostName = "xurkitree";
   nix.settings.cores = 20;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] (map
+  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
     (import ../../lib/coerce-string.nix)
     [
       (config.nix.package)

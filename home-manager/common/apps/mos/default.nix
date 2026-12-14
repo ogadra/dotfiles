@@ -22,14 +22,13 @@ in
   };
 
   home.activation.installMos = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (config.xdg.stateHome)
         (version)
         (zipUrl)
         (zipSha256)
-        (version)
       ]
     ) (builtins.readFile ./installMos.sh)
   );

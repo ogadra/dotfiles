@@ -21,7 +21,7 @@ let
   sleepNow = pkgs.writeShellScript "karabiner-sleep-now" (builtins.readFile ./karabiner-sleep-now.sh);
 
   lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } (
-    builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+    builtins.replaceStrings [ "@lock-screen@" ] (map (import ../../../../lib/coerce-string.nix) [
       (./lock-screen.c)
     ]) (builtins.readFile ./lockScreen.sh)
   );
@@ -324,14 +324,13 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
         (dmgSha256)
-        (version)
       ]
     ) (builtins.readFile ./installKarabinerElements.sh)
   );

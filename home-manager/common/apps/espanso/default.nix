@@ -172,14 +172,13 @@ lib.mkMerge [
       }) matches;
 
     home.activation.installEspanso = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+      builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
         (import ../../../../lib/coerce-string.nix)
         [
           (config.xdg.stateHome)
           (version)
           (dmgUrl)
           (dmgSha256)
-          (version)
         ]
       ) (builtins.readFile ./installEspanso.sh)
     );

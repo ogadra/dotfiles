@@ -63,10 +63,9 @@ in
   };
 
   # The hotkey server reads the dict only at login unless activateSettings reloads it
-  system.activationScripts.postActivation.text = builtins.replaceStrings [ "@0@" "@1@" ] (map
+  system.activationScripts.postActivation.text = builtins.replaceStrings [ "@user@" ] (map
     (import ../../lib/coerce-string.nix)
     [
-      (user)
       (user)
     ]
   ) (builtins.readFile ./activate-settings.sh);

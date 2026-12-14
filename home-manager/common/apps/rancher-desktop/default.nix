@@ -43,21 +43,12 @@ in
 
   home.activation.installRancherDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] (
     builtins.replaceStrings
-      [
-        "@0@"
-        "@1@"
-        "@2@"
-        "@3@"
-        "@4@"
-        "@5@"
-        "@6@"
-      ]
+      [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" "@settingsFile@" "@mergeSettings@" ]
       (map (import ../../../../lib/coerce-string.nix) [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
         (dmgSha256)
-        (version)
         (settingsFile)
         (nixLib.mergeJson settingsFile {
           application.startInBackground = true;

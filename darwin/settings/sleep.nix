@@ -1,6 +1,6 @@
 { config, ... }:
 {
-  security.sudo.extraConfig = builtins.replaceStrings [ "@0@" ] (map
+  security.sudo.extraConfig = builtins.replaceStrings [ "@primaryUser@" ] (map
     (import ../../lib/coerce-string.nix)
     [
       (config.system.primaryUser)

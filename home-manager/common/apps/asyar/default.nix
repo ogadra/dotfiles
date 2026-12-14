@@ -16,12 +16,12 @@ in
 
   home.activation.copyAsyar = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+      builtins.replaceStrings [ "@stateHome@" "@version@" "@asyar@" ] (map
+        (import ../../../../lib/coerce-string.nix)
         [
           (config.xdg.stateHome)
           (asyar.version)
           (asyar)
-          (asyar.version)
         ]
       ) (builtins.readFile ./copyAsyar.sh)
     )
@@ -29,9 +29,7 @@ in
 
   home.activation.asyarSettings = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     lib.hm.dag.entryAfter [ "copyAsyar" ] (
-      builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
-        (lib.getExe pkgs.jq)
-        (lib.getExe pkgs.jq)
+      builtins.replaceStrings [ "@jq@" ] (map (import ../../../../lib/coerce-string.nix) [
         (lib.getExe pkgs.jq)
       ]) (builtins.readFile ./asyarSettings.sh)
     )

@@ -19,10 +19,13 @@ let
     sha256 = "c791f578d1b4040fce282db29bc22b2cc7ea46f83e269fab2e0fa779e2967e40";
   };
   skkJisyoUtf8 = pkgs.runCommand "skk-jisyo-utf8" { } (
-    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (pkgs.libiconv)
-      (skkJisyoEuc)
-    ]) (builtins.readFile ./skkJisyoUtf8.sh)
+    builtins.replaceStrings [ "@libiconv@" "@skkJisyoEuc@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.libiconv)
+        (skkJisyoEuc)
+      ]
+    ) (builtins.readFile ./skkJisyoUtf8.sh)
   );
 
   dictDir = "$HOME/Library/Containers/net.mtgto.inputmethod.macSKK/Data/Documents/Dictionaries";
@@ -36,10 +39,9 @@ let
 
   # Switching does nothing until macSKK finishes loading, and macism exits 0 even when it fails
   selectAsciiScript = pkgs.writeShellScript "macskk-select-ascii" (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+    builtins.replaceStrings [ "@macism@" "@asciiInputSourceId@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
-        (pkgs.macism)
-        (asciiInputSourceId)
         (pkgs.macism)
         (asciiInputSourceId)
       ]
@@ -49,53 +51,35 @@ in
 lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
   home.activation.installMacSKK = lib.hm.dag.entryAfter [ "writeBoundary" ] (
     builtins.replaceStrings
-      [
-        "@0@"
-        "@1@"
-        "@2@"
-        "@3@"
-        "@4@"
-        "@5@"
-        "@6@"
-        "@7@"
-        "@8@"
-        "@9@"
-      ]
+      [ "@installDir@" "@appName@" "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
       (map (import ../../../../lib/coerce-string.nix) [
         (installDir)
         (appName)
         (config.xdg.stateHome)
         (version)
-        (installDir)
         (dmgUrl)
         (dmgSha256)
-        (appName)
-        (installDir)
-        (version)
       ])
       (builtins.readFile ./installMacSKK.sh)
   );
 
   # macOS only creates the sandbox Containers after macSKK's first launch, so skip until it exists and let a later activation place the dictionary
   home.activation.installMacSKKDict = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@dictDir@" "@skkJisyoUtf8@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (dictDir)
-        (dictDir)
         (skkJisyoUtf8)
-        (dictDir)
-        (dictDir)
       ]
     ) (builtins.readFile ./installMacSKKDict.sh)
   );
 
   # macSKK re-registers a rediscovered dictionary as EUC-JP and then finds no candidates, so pin the encoding to UTF-8 (String.Encoding.utf8.rawValue=4)
   home.activation.configureMacSKKDictionary = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+    builtins.replaceStrings [ "@dictDir@" "@bundleId@" "@dictionaries@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (dictDir)
-        (bundleId)
         (bundleId)
         (./dictionaries.plist)
       ]
@@ -113,35 +97,22 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
 
   # A running macSKK or a warm cfprefsd cache swallows or overwrites a `defaults write`, so stop both before writing
   home.activation.configureMacSKKKeyBindings = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings
-      [
-        "@0@"
-        "@1@"
-        "@2@"
-        "@3@"
-        "@4@"
-        "@5@"
-        "@6@"
-      ]
-      (map (import ../../../../lib/coerce-string.nix) [
-        (prefsDir)
-        (bundleId)
-        (keyBindingSetId)
-        (bundleId)
-        (./keyBindingSets.plist)
-        (bundleId)
-        (keyBindingSetId)
-      ])
-      (builtins.readFile ./configureMacSKKKeyBindings.sh)
-  );
-
-  home.activation.configureMacSKKCompletion = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@prefsDir@" "@bundleId@" "@keyBindingSetId@" "@keyBindingSets@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (prefsDir)
         (bundleId)
-        (completionConfirmationTimeLimitMs)
+        (keyBindingSetId)
+        (./keyBindingSets.plist)
+      ]
+    ) (builtins.readFile ./configureMacSKKKeyBindings.sh)
+  );
+
+  home.activation.configureMacSKKCompletion = lib.hm.dag.entryAfter [ "signWezTerm" ] (
+    builtins.replaceStrings [ "@prefsDir@" "@bundleId@" "@completionConfirmationTimeLimitMs@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (prefsDir)
         (bundleId)
         (completionConfirmationTimeLimitMs)
       ]

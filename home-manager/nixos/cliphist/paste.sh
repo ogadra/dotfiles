@@ -1,4 +1,4 @@
-#!@0@/bin/bash
+#!@bash@/bin/bash
 selected=$(cliphist list | wofi -S dmenu)
 if [ -n "$selected" ]; then
   echo "$selected" | cliphist decode | wl-copy

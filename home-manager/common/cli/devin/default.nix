@@ -20,7 +20,8 @@ let
     name = "devin-cli-wrapped";
     paths = [ devin-cli-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix)
+    postBuild = builtins.replaceStrings [ "@permissionMode@" "@hkProfile@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (if isucon then "dangerous" else "smart")
         (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
@@ -58,10 +59,11 @@ in
 
   # devin itself rewrites config.json (model, org), so merge the managed keys instead of replacing the file
   home.activation.mergeDevinConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (pkgs.jq)
-      (pkgs.jq)
-      (mergedConfig)
-    ]) (builtins.readFile ./mergeDevinConfig.sh)
+    builtins.replaceStrings [ "@jq@" "@mergedConfig@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.jq)
+        (mergedConfig)
+      ]
+    ) (builtins.readFile ./mergeDevinConfig.sh)
   );
 }

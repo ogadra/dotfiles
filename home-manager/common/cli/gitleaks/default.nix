@@ -14,12 +14,10 @@ in
   home.sessionVariables.GITLEAKS_CONFIG = gitleaksConfig;
 
   home.activation.gitleaksConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+    builtins.replaceStrings [ "@ghq@" "@gitleaksRelPath@" "@gitleaksConfig@" ] (map
       (import ../../../../lib/coerce-string.nix)
       [
         (pkgs.ghq)
-        (gitleaksRelPath)
-        (gitleaksConfig)
         (gitleaksRelPath)
         (gitleaksConfig)
       ]

@@ -1,2 +1,2 @@
-@0@/bin/python @1@ \
-  @2@ @3@ "$out"
+@python3@/bin/python @splice-rtk@ \
+  @agentsMd@ @RTK@ "$out"

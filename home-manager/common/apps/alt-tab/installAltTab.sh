@@ -1,8 +1,8 @@
-_stamp="@0@/dotfiles/apps/alt-tab.version"
-if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@1@" ]; then
+_stamp="@stateHome@/dotfiles/apps/alt-tab.version"
+if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@version@" ]; then
   _zip=$(mktemp /tmp/alttab-XXXXXX.zip)
-  /usr/bin/curl -L -o "$_zip" "@2@"
-  echo "@3@  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
+  /usr/bin/curl -L -o "$_zip" "@zipUrl@"
+  echo "@zipSha256@  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
   _dir=$(/usr/bin/mktemp -d /tmp/alttab-dir-XXXXXX)
   /usr/bin/unzip -q "$_zip" -d "$_dir"
   _running=0
@@ -14,5 +14,5 @@ if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" 
   rm -rf "$_zip" "$_dir"
   [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/AltTab.app
   /bin/mkdir -p "$(/usr/bin/dirname "$_stamp")"
-  printf '%s\n' "@4@" > "$_stamp"
+  printf '%s\n' "@version@" > "$_stamp"
 fi

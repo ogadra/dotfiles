@@ -14,11 +14,14 @@ in
       source = shared + "/scripts/pre-bash.sh";
     };
     "codex/hooks/rtk-hook.sh".source = pkgs.writeShellScript "codex-managed-rtk-hook" (
-      builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../lib/coerce-string.nix) [
-        (pkgs.bash)
-        (shared + "/scripts/rtk-hook.sh")
-        (pkgs.jq)
-      ]) (builtins.readFile ./codex-managed-rtk-hook.sh)
+      builtins.replaceStrings [ "@bash@" "@rtk-hook@" "@jq@" ] (map
+        (import ../../../lib/coerce-string.nix)
+        [
+          (pkgs.bash)
+          (shared + "/scripts/rtk-hook.sh")
+          (pkgs.jq)
+        ]
+      ) (builtins.readFile ./codex-managed-rtk-hook.sh)
     );
     "codex/hooks/normalize.sh" = {
       source = shared + "/scripts/normalize.sh";

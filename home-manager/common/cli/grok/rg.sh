@@ -1,2 +1,2 @@
-tar -xzf @0@
-install -D ripgrep-@1@-@2@/rg $out/rg
+tar -xzf @src@
+install -D ripgrep-@rgVersion@-@triple@/rg $out/rg

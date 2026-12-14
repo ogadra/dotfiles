@@ -15,27 +15,22 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
   programs.wezterm.package = weztermWithoutApp;
 
   home.activation.createLocalCodesignCert = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" "@5@" ] (map
+    builtins.replaceStrings [ "@identity@" "@keychain@" "@certRequest@" ] (map
       (import ../../../../../lib/coerce-string.nix)
       [
         (identity)
         (keychain)
         (certRequest)
-        (identity)
-        (keychain)
-        (keychain)
       ]
     ) (builtins.readFile ./createLocalCodesignCert.sh)
   );
 
   home.activation.signWezTerm = lib.hm.dag.entryAfter [ "createLocalCodesignCert" ] (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map
+    builtins.replaceStrings [ "@wezterm@" "@identity@" ] (map
       (import ../../../../../lib/coerce-string.nix)
       [
         (pkgs.wezterm)
-        (pkgs.wezterm)
         (identity)
-        (pkgs.wezterm)
       ]
     ) (builtins.readFile ./signWezTerm.sh)
   );

@@ -40,7 +40,7 @@ function copy-last
     printf 'copy-last: the previous command printed nothing\n' >&2
     return 1
   end
-  printf '%s\n' $lines[$first..$last] | @0@
+  printf '%s\n' $lines[$first..$last] | @clipboard@
 end
 
 # Alt chords switch herdr tabs, and ctrl-o is the one Ctrl letter left free by fish, wezterm, and herdr; the repaint redraws a prompt that an error message overwrote

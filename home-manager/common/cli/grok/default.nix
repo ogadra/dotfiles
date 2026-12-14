@@ -14,9 +14,9 @@ let
     paths = [ grok-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     # 1 is truthy: any value other than 0/false/off/no/empty skips the launch-time self-update.
-    postBuild = builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix)
+    postBuild = builtins.replaceStrings [ "@hkProfile@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
-        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
         (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
       ]
     ) (builtins.readFile ./postBuild.sh);
@@ -34,7 +34,8 @@ let
       agentsMd
     else
       pkgs.runCommand "grok-AGENTS.md" { } (
-        builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+        builtins.replaceStrings [ "@python3@" "@splice-rtk@" "@agentsMd@" "@RTK@" ] (map
+          (import ../../../../lib/coerce-string.nix)
           [
             (pkgs.python3)
             (./scripts/splice-rtk.py)

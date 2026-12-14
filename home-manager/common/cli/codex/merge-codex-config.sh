@@ -1,1 +1,1 @@
-@0@/bin/python @1@ @2@ "$HOME/.codex/ogadra.config.toml"
+@codex-config-python@/bin/python @merge-config@ @ogadra-config@ "$HOME/.codex/ogadra.config.toml"

@@ -32,14 +32,17 @@ let
     }
     .${stdenv.hostPlatform.system};
   rg = runCommand "ripgrep-${rgVersion}-${rgAsset.triple}" { } (
-    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (fetchurl {
-        url = "https://github.com/BurntSushi/ripgrep/releases/download/${rgVersion}/ripgrep-${rgVersion}-${rgAsset.triple}.tar.gz";
-        hash = rgAsset.hash;
-      })
-      (rgVersion)
-      (rgAsset.triple)
-    ]) (builtins.readFile ./rg.sh)
+    builtins.replaceStrings [ "@src@" "@rgVersion@" "@triple@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (fetchurl {
+          url = "https://github.com/BurntSushi/ripgrep/releases/download/${rgVersion}/ripgrep-${rgVersion}-${rgAsset.triple}.tar.gz";
+          hash = rgAsset.hash;
+        })
+        (rgVersion)
+        (rgAsset.triple)
+      ]
+    ) (builtins.readFile ./rg.sh)
   );
 in
 rustPlatform.buildRustPackage {

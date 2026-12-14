@@ -4,7 +4,7 @@
 
   home.activation.copyGoogleChrome = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+      builtins.replaceStrings [ "@google-chrome@" ] (map (import ../../../../lib/coerce-string.nix) [
         (pkgs.google-chrome)
       ]) (builtins.readFile ./copyGoogleChrome.sh)
     )
