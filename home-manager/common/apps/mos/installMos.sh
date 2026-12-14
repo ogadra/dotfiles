@@ -1,8 +1,8 @@
 _stamp="@stateHome@/dotfiles/apps/mos.version"
 if [ ! -d "/Applications/Mos.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@version@" ]; then
   _zip=$(mktemp /tmp/mos-XXXXXX.zip)
-  /usr/bin/curl -L -o "$_zip" "@zipUrl@"
-  echo "@zipSha256@  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
+  /usr/bin/curl -sSL -o "$_zip" "@zipUrl@"
+  echo "@zipSha256@  $_zip" | /usr/bin/shasum -a 256 --status -c - || { rm -f "$_zip"; exit 1; }
   _dir=$(/usr/bin/mktemp -d /tmp/mos-dir-XXXXXX)
   /usr/bin/unzip -q "$_zip" -d "$_dir"
   _running=0

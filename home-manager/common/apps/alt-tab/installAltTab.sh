@@ -1,8 +1,8 @@
 _stamp="@stateHome@/dotfiles/apps/alt-tab.version"
 if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@version@" ]; then
   _zip=$(mktemp /tmp/alttab-XXXXXX.zip)
-  /usr/bin/curl -L -o "$_zip" "@zipUrl@"
-  echo "@zipSha256@  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
+  /usr/bin/curl -sSL -o "$_zip" "@zipUrl@"
+  echo "@zipSha256@  $_zip" | /usr/bin/shasum -a 256 --status -c - || { rm -f "$_zip"; exit 1; }
   _dir=$(/usr/bin/mktemp -d /tmp/alttab-dir-XXXXXX)
   /usr/bin/unzip -q "$_zip" -d "$_dir"
   _running=0

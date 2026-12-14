@@ -1,4 +1,3 @@
-# Color settings
 set -U fish_color_autosuggestion brblack
 set -U fish_color_cancel -r
 set -U fish_color_command normal

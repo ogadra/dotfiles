@@ -2,7 +2,6 @@ config="$HOME/.config/devin/config.json"
 mkdir -p "$(dirname "$config")"
 [ -f "$config" ] || printf '{}\n' > "$config"
 tmp=$(mktemp)
-# The hooks key is owned here wholesale; allow and deny are unioned so hand-added entries survive
 if @jq@/bin/jq -e . "$config" > /dev/null 2>&1; then
   @jq@/bin/jq --slurpfile fragment @mergedConfig@ '
     . + { hooks: $fragment[0].hooks }

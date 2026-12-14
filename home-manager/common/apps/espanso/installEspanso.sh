@@ -1,8 +1,8 @@
 _stamp="@stateHome@/dotfiles/apps/espanso.version"
 if [ ! -d "/Applications/Espanso.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" != "@version@" ]; then
   _dmg=$(mktemp /tmp/espanso-XXXXXX.dmg)
-  /usr/bin/curl -L -o "$_dmg" "@dmgUrl@"
-  echo "@dmgSha256@  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
+  /usr/bin/curl -sSL -o "$_dmg" "@dmgUrl@"
+  echo "@dmgSha256@  $_dmg" | /usr/bin/shasum -a 256 --status -c - || { rm -f "$_dmg"; exit 1; }
   _mnt=$(/usr/bin/mktemp -d /tmp/espanso-mnt-XXXXXX)
   /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -nobrowse -quiet
   _running=0
