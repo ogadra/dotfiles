@@ -29,9 +29,10 @@ in
     serviceConfig.Type = "oneshot";
     path = [ config.nix.package ];
     # zstd over the default xz because xz takes hours for the ~90 GiB of closures
-    script = builtins.replaceStrings [ "@0@" "@1@" ] [ (archiveDir) (username) ] (
-      builtins.readFile ./nix-archive.sh
-    );
+    script = builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../lib/coerce-string.nix) [
+      (archiveDir)
+      (username)
+    ]) (builtins.readFile ./nix-archive.sh);
   };
 
   # Daily keeps the archive close to current, since a manual run before every GC is easy to forget

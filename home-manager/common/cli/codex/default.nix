@@ -16,10 +16,11 @@ let
       });
   codex-config-python = pkgs.python3.withPackages (ps: [ ps.tomlkit ]);
   merge-codex-config = pkgs.writeShellScript "merge-codex-config" (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" ]
-      [ (codex-config-python) (./merge-config.py) (./ogadra.config.toml) ]
-      (builtins.readFile ./merge-codex-config.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (codex-config-python)
+      (./merge-config.py)
+      (./ogadra.config.toml)
+    ]) (builtins.readFile ./merge-codex-config.sh)
   );
   codex-wrapper = pkgs.writeShellScriptBin "codex" (
     builtins.replaceStrings
@@ -32,7 +33,7 @@ let
         "@5@"
         "@6@"
       ]
-      [
+      (map (import ../../../../lib/coerce-string.nix) [
         (lib.makeBinPath [
           pkgs.bash
           pkgs.git
@@ -46,29 +47,23 @@ let
         (codex-unwrapped)
         (codex-unwrapped)
         (codex-unwrapped)
-      ]
+      ])
       (builtins.readFile ./codex.sh)
   );
   # Codex applies updatedInput only alongside permissionDecision allow, which rtk's hook output leaves out
   rtk-hook = pkgs.writeShellScript "codex-rtk-hook" (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" ]
-      [
-        (pkgs.bash)
-        (shared + "/scripts/rtk-hook.sh")
-        (pkgs.jq)
-      ]
-      (builtins.readFile ./codex-rtk-hook.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (pkgs.bash)
+      (shared + "/scripts/rtk-hook.sh")
+      (pkgs.jq)
+    ]) (builtins.readFile ./codex-rtk-hook.sh)
   );
   block-herdr-workspace-hook = pkgs.writeShellScript "codex-block-herdr-workspace-hook" (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" ]
-      [
-        (pkgs.jq)
-        (pkgs.bash)
-        (shared + "/scripts/block-herdr-workspace.sh")
-      ]
-      (builtins.readFile ./codex-block-herdr-workspace-hook.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (pkgs.jq)
+      (pkgs.bash)
+      (shared + "/scripts/block-herdr-workspace.sh")
+    ]) (builtins.readFile ./codex-block-herdr-workspace-hook.sh)
   );
   hooksJson = builtins.toJSON {
     hooks.PreToolUse = [
@@ -117,10 +112,14 @@ in
 
   home.activation = {
     writeCodexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
-      builtins.replaceStrings [ "@0@" ] [ (merge-codex-config) ] (builtins.readFile ./writeCodexConfig.sh)
+      builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (merge-codex-config)
+      ]) (builtins.readFile ./writeCodexConfig.sh)
     );
     enableCodexRemoteControl = lib.hm.dag.entryAfter [ "writeCodexConfig" ] (
-      builtins.replaceStrings [ "@0@" ] [ (codex) ] (builtins.readFile ./enableCodexRemoteControl.sh)
+      builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (codex)
+      ]) (builtins.readFile ./enableCodexRemoteControl.sh)
     );
   };
 }

@@ -50,9 +50,12 @@ in
   networking.hostName = "xurkitree";
   nix.settings.cores = 20;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] [ (config.nix.package) ] (
-    builtins.readFile ./nix-gc.sh
-  );
+  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.nix.package)
+    ]
+  ) (builtins.readFile ./nix-gc.sh);
 
   services.openssh.enable = true;
 

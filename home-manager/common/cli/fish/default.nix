@@ -32,9 +32,9 @@ in
 
   programs.fish = {
     enable = true;
-    shellInit = builtins.replaceStrings [ "@0@" ] [ (lib.concatStringsSep " " paths) ] (
-      builtins.readFile ./shellInit.fish
-    );
+    shellInit = builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (lib.concatStringsSep " " paths)
+    ]) (builtins.readFile ./shellInit.fish);
     interactiveShellInit = builtins.readFile ./interactiveShellInit.fish;
   };
 }

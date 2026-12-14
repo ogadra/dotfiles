@@ -14,14 +14,12 @@ let
     paths = [ grok-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     # 1 is truthy: any value other than 0/false/off/no/empty skips the launch-time self-update.
-    postBuild =
-      builtins.replaceStrings
-        [ "@0@" "@1@" ]
-        [
-          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-        ]
-        (builtins.readFile ./postBuild.sh);
+    postBuild = builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+      ]
+    ) (builtins.readFile ./postBuild.sh);
   };
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
@@ -36,10 +34,14 @@ let
       agentsMd
     else
       pkgs.runCommand "grok-AGENTS.md" { } (
-        builtins.replaceStrings
-          [ "@0@" "@1@" "@2@" "@3@" ]
-          [ (pkgs.python3) (./scripts/splice-rtk.py) (agentsMd) (../rtk/RTK.md) ]
-          (builtins.readFile ./agentsMdText.sh)
+        builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+          [
+            (pkgs.python3)
+            (./scripts/splice-rtk.py)
+            (agentsMd)
+            (../rtk/RTK.md)
+          ]
+        ) (builtins.readFile ./agentsMdText.sh)
       );
   tomlStringList =
     items:

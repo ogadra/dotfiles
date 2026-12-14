@@ -52,7 +52,7 @@ in
         "@5@"
         "@6@"
       ]
-      [
+      (map (import ../../../../lib/coerce-string.nix) [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
@@ -63,7 +63,7 @@ in
           application.startInBackground = true;
           virtualMachine.memoryInGB = 28;
         })
-      ]
+      ])
       (builtins.readFile ./installRancherDesktop.sh)
   );
 }

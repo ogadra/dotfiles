@@ -41,9 +41,13 @@ let
 
       app = appimageTools.wrapType2 {
         inherit pname version src;
-        extraInstallCommands = builtins.replaceStrings [ "@0@" "@1@" ] [ (contents) (contents) ] (
-          builtins.readFile ./extraInstallCommands.sh
-        );
+        extraInstallCommands = builtins.replaceStrings [ "@0@" "@1@" ] (map
+          (import ../../../../lib/coerce-string.nix)
+          [
+            (contents)
+            (contents)
+          ]
+        ) (builtins.readFile ./extraInstallCommands.sh);
       };
 
       summon = stdenv.mkDerivation {

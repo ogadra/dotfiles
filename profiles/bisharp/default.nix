@@ -54,9 +54,12 @@ in
   networking.hostName = "bisharp";
   nix.settings.cores = 16;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] [ (config.nix.package) ] (
-    builtins.readFile ./nix-gc.sh
-  );
+  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@0@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.nix.package)
+    ]
+  ) (builtins.readFile ./nix-gc.sh);
 
   imports = [
     ./hardware-configuration.nix

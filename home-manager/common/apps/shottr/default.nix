@@ -6,9 +6,15 @@ let
 in
 {
   home.activation.installShottr = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" "@4@" ]
-      [ (config.xdg.stateHome) (version) (dmgUrl) (dmgSha256) (version) ]
-      (builtins.readFile ./installShottr.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (config.xdg.stateHome)
+        (version)
+        (dmgUrl)
+        (dmgSha256)
+        (version)
+      ]
+    ) (builtins.readFile ./installShottr.sh)
   );
 }

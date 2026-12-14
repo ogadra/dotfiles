@@ -7,9 +7,15 @@ let
 in
 {
   home.activation.installRaycast = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" "@4@" ]
-      [ (config.xdg.stateHome) (version) (dmgUrl) (dmgSha256) (version) ]
-      (builtins.readFile ./installRaycast.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (config.xdg.stateHome)
+        (version)
+        (dmgUrl)
+        (dmgSha256)
+        (version)
+      ]
+    ) (builtins.readFile ./installRaycast.sh)
   );
 }

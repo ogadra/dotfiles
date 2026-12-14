@@ -10,15 +10,12 @@ let
 
   # runCommand skips fixup, which would otherwise patchelf and strip the bundled relocatable CPython
   strataControl = pkgs.runCommand "strata-control-${componentVersion}" { } (
-    builtins.replaceStrings
-      [ "@0@" ]
-      [
-        (pkgs.fetchurl {
-          url = "${releaseUrl}/strata-control-${componentVersion}-linux-x86_64.tar.gz";
-          hash = "sha256-UHg9L6bG6Y6b3I1PZq0HBwax4fPl4ngsxZ/V2r2UiOg=";
-        })
-      ]
-      (builtins.readFile ./strataControl.sh)
+    builtins.replaceStrings [ "@0@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (pkgs.fetchurl {
+        url = "${releaseUrl}/strata-control-${componentVersion}-linux-x86_64.tar.gz";
+        hash = "sha256-UHg9L6bG6Y6b3I1PZq0HBwax4fPl4ngsxZ/V2r2UiOg=";
+      })
+    ]) (builtins.readFile ./strataControl.sh)
   );
 
   # An FHS env instead of nix-ld, because the home-manager activation service and user units do not get NIX_LD
@@ -34,8 +31,7 @@ let
 
   # The updater rejects feed entries whose real path leaves the feed folder, so copy the files instead of symlinking them
   strataFeed = pkgs.runCommand "strata-feed-${version}" { } (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" ]
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
       [
         (pkgs.fetchurl {
           url = "${releaseUrl}/strata-feed.json";
@@ -51,7 +47,7 @@ let
         })
         (engineFolder)
       ]
-      (builtins.readFile ./strataFeed.sh)
+    ) (builtins.readFile ./strataFeed.sh)
   );
 
   # Setup downloads the model into this data folder at its own pinned revision and SHA-256, because 84.5 GB in the closure overflows CI runners and cachix
@@ -66,19 +62,27 @@ let
   memoryHigh = "42G";
 
   strataServeInner = pkgs.writeShellScript "strata-serve-inner" (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" ]
-      [ (strataCli) (dataDir) (strataCli) (toString servePort) ]
-      (builtins.readFile ./strata-serve-inner.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (strataCli)
+        (dataDir)
+        (strataCli)
+        (toString servePort)
+      ]
+    ) (builtins.readFile ./strata-serve-inner.sh)
   );
 
   # A foreground command in a transient scope: no service keeps the model resident, and unlike ulimit a cgroup counts the mmap'd page cache
   strataServe = pkgs.writeShellApplication {
     name = "strata-serve";
     runtimeInputs = [ pkgs.systemd ];
-    text =
-      builtins.replaceStrings [ "@0@" "@1@" "@2@" ] [ (memoryHigh) (memoryMax) (strataServeInner) ]
-        (builtins.readFile ./strata-serve.sh);
+    text = builtins.replaceStrings [ "@0@" "@1@" "@2@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (memoryHigh)
+        (memoryMax)
+        (strataServeInner)
+      ]
+    ) (builtins.readFile ./strata-serve.sh);
   };
 in
 {
@@ -89,8 +93,9 @@ in
 
   # Hand the pinned feed to Strata's own updater rather than unpacking into components/, and only while no engine exists since a newer accepted feed refuses this one
   home.activation.installStrataEngine = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@0@" "@1@" ] [ (strataCli) (strataFeed) ] (
-      builtins.readFile ./installStrataEngine.sh
-    )
+    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (strataCli)
+      (strataFeed)
+    ]) (builtins.readFile ./installStrataEngine.sh)
   );
 }

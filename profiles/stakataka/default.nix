@@ -13,7 +13,10 @@
   networking.hostName = "stakataka";
   nix.settings.cores = 12;
 
-  system.activationScripts.postActivation.text =
-    builtins.replaceStrings [ "@0@" ] [ (config.nix.package) ]
-      (builtins.readFile ./nix-gc.sh);
+  system.activationScripts.postActivation.text = builtins.replaceStrings [ "@0@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.nix.package)
+    ]
+  ) (builtins.readFile ./nix-gc.sh);
 }

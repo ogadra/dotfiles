@@ -19,9 +19,10 @@ let
     sha256 = "c791f578d1b4040fce282db29bc22b2cc7ea46f83e269fab2e0fa779e2967e40";
   };
   skkJisyoUtf8 = pkgs.runCommand "skk-jisyo-utf8" { } (
-    builtins.replaceStrings [ "@0@" "@1@" ] [ (pkgs.libiconv) (skkJisyoEuc) ] (
-      builtins.readFile ./skkJisyoUtf8.sh
-    )
+    builtins.replaceStrings [ "@0@" "@1@" ] (map (import ../../../../lib/coerce-string.nix) [
+      (pkgs.libiconv)
+      (skkJisyoEuc)
+    ]) (builtins.readFile ./skkJisyoUtf8.sh)
   );
 
   dictDir = "$HOME/Library/Containers/net.mtgto.inputmethod.macSKK/Data/Documents/Dictionaries";
@@ -35,10 +36,14 @@ let
 
   # Switching does nothing until macSKK finishes loading, and macism exits 0 even when it fails
   selectAsciiScript = pkgs.writeShellScript "macskk-select-ascii" (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" ]
-      [ (pkgs.macism) (asciiInputSourceId) (pkgs.macism) (asciiInputSourceId) ]
-      (builtins.readFile ./macskk-select-ascii.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (pkgs.macism)
+        (asciiInputSourceId)
+        (pkgs.macism)
+        (asciiInputSourceId)
+      ]
+    ) (builtins.readFile ./macskk-select-ascii.sh)
   );
 in
 lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
@@ -56,7 +61,7 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         "@8@"
         "@9@"
       ]
-      [
+      (map (import ../../../../lib/coerce-string.nix) [
         (installDir)
         (appName)
         (config.xdg.stateHome)
@@ -67,24 +72,34 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         (appName)
         (installDir)
         (version)
-      ]
+      ])
       (builtins.readFile ./installMacSKK.sh)
   );
 
   # macOS only creates the sandbox Containers after macSKK's first launch, so skip until it exists and let a later activation place the dictionary
   home.activation.installMacSKKDict = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" "@4@" ]
-      [ (dictDir) (dictDir) (skkJisyoUtf8) (dictDir) (dictDir) ]
-      (builtins.readFile ./installMacSKKDict.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (dictDir)
+        (dictDir)
+        (skkJisyoUtf8)
+        (dictDir)
+        (dictDir)
+      ]
+    ) (builtins.readFile ./installMacSKKDict.sh)
   );
 
   # macSKK re-registers a rediscovered dictionary as EUC-JP and then finds no candidates, so pin the encoding to UTF-8 (String.Encoding.utf8.rawValue=4)
   home.activation.configureMacSKKDictionary = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" ]
-      [ (dictDir) (bundleId) (bundleId) (./dictionaries.plist) ]
-      (builtins.readFile ./configureMacSKKDictionary.sh)
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" ] (map (import ../../../../lib/coerce-string.nix)
+      [
+        (dictDir)
+        (bundleId)
+        (bundleId)
+        (./dictionaries.plist)
+      ]
+    ) (builtins.readFile ./configureMacSKKDictionary.sh)
   );
 
   # macOS restores the last input mode, so force direct input back at every login
@@ -108,7 +123,7 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         "@5@"
         "@6@"
       ]
-      [
+      (map (import ../../../../lib/coerce-string.nix) [
         (prefsDir)
         (bundleId)
         (keyBindingSetId)
@@ -116,13 +131,13 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         (./keyBindingSets.plist)
         (bundleId)
         (keyBindingSetId)
-      ]
+      ])
       (builtins.readFile ./configureMacSKKKeyBindings.sh)
   );
 
   home.activation.configureMacSKKCompletion = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings
-      [ "@0@" "@1@" "@2@" "@3@" "@4@" ]
+    builtins.replaceStrings [ "@0@" "@1@" "@2@" "@3@" "@4@" ] (map
+      (import ../../../../lib/coerce-string.nix)
       [
         (prefsDir)
         (bundleId)
@@ -130,6 +145,6 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
         (bundleId)
         (completionConfirmationTimeLimitMs)
       ]
-      (builtins.readFile ./configureMacSKKCompletion.sh)
+    ) (builtins.readFile ./configureMacSKKCompletion.sh)
   );
 }
