@@ -13,6 +13,19 @@ in
     };
   };
 
+  launchd.agents.maccy = {
+    enable = true;
+    config = {
+      ProgramArguments = [
+        "/usr/bin/open"
+        "-g"
+        "-a"
+        "Maccy"
+      ];
+      RunAtLoad = true;
+    };
+  };
+
   home.activation.installMaccy = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     if [ ! -d "/Applications/Maccy.app" ]; then
       _zip=$(mktemp /tmp/maccy-XXXXXX.zip)
