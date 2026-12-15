@@ -72,6 +72,10 @@ rustPlatform.buildRustPackage {
     pkg-config
     protobuf
     cmake
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isLinux) [
+    # coreaudio-sys 0.2.18 runs bindgen, which dlopens libclang.dylib.
+    rustPlatform.bindgenHook
   ];
 
   # cargoSetupHook rejects the vendored copies of these libraries.
