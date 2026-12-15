@@ -23,6 +23,9 @@ src = [
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RET", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+".github/scripts/lib/gui_apps.py" = ["UP013"]
+
 [tool.mypy]
 python_version = "3.14"
 files = [

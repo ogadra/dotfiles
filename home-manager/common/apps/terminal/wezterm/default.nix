@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   nerv = import ../../../theme/nerv.nix;
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
@@ -89,5 +94,8 @@ in
   programs.wezterm = {
     enable = true;
     extraConfig = builtins.readFile ./extra-config.lua;
+  }
+  // lib.optionalAttrs isLinux {
+    package = (import ./gui.nix).targets.x86_64-linux.package { inherit pkgs; };
   };
 }

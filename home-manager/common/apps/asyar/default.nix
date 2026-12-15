@@ -5,7 +5,7 @@
   ...
 }:
 let
-  asyar = pkgs.callPackage ./package.nix { };
+  asyar = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package { inherit pkgs; };
 in
 {
   home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ asyar ];

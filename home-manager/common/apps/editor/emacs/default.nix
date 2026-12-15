@@ -1,6 +1,8 @@
 { pkgs, ... }:
 let
-  emacsPackage = if pkgs.stdenv.hostPlatform.isLinux then pkgs.emacs-pgtk else pkgs.emacs-macport;
+  emacsPackage = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package {
+    inherit pkgs;
+  };
 in
 {
   programs.emacs = {

@@ -5,9 +5,10 @@
   ...
 }:
 let
-  version = "2.4.1";
-  dmgUrl = "https://github.com/espanso/espanso/releases/download/v${version}/Espanso-Mac-Universal.dmg";
-  dmgSha256 = "e6aee2d9446d7625e57dafc6613add21fc7c9f709ba42f08b5ada844c6f7110a";
+  gui = import ./gui.nix;
+  version = gui.targets.aarch64-darwin.version;
+  dmgUrl = gui.targets.aarch64-darwin.url;
+  dmgSha256 = gui.targets.aarch64-darwin.sha256;
 
   yaml = pkgs.formats.yaml { };
 
@@ -153,6 +154,7 @@ lib.mkMerge [
   (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     services.espanso = {
       enable = true;
+      package = gui.targets.x86_64-linux.package { inherit pkgs; };
 
       # KDE Plasma 6 hosts run Wayland only, so skip building the X11 variant
       x11Support = false;
