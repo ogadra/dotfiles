@@ -19,6 +19,7 @@ function module.apply_to_config(config, wezterm)
   local p = module.palette
 
   -- Font
+  config.font_dirs = { '@fontDir@' }
   config.font = wezterm.font_with_fallback {
     'JetBrainsMono Nerd Font Mono',
     'Noto Sans Mono CJK JP',

@@ -47,6 +47,7 @@ in
       inherit blurConfig;
     };
     "wezterm/color.lua".source = pkgs.replaceVars ./color.lua {
+      fontDir = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono";
       inherit (nerv.focused)
         black
         blue
