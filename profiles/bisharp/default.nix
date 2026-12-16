@@ -18,6 +18,11 @@ let
     ../../nixos/settings/hardware/thunderbolt.nix
   ];
 
+  # Network
+  networkSettings = [
+    ../../nixos/settings/network/arp.nix
+  ];
+
   # Nix-ld
   nixLdSettings = [
     ../../nixos/settings/nix-ld/default.nix
@@ -47,16 +52,21 @@ let
 in
 {
   networking.hostName = "bisharp";
+  nix.settings.cores = 16;
 
-  system.activationScripts.nix-gc.text = ''
-    ${config.nix.package}/bin/nix-collect-garbage --delete-older-than 3d
-  '';
+  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
+    (import ../../lib/coerce-string.nix)
+    [
+      (config.nix.package)
+    ]
+  ) (builtins.readFile ./nix-gc.sh);
 
   imports = [
     ./hardware-configuration.nix
   ]
   ++ desktopSettings
   ++ hardwareSettings
+  ++ networkSettings
   ++ nixLdSettings
   ++ powerSettings
   ++ programsSettings
@@ -70,10 +80,7 @@ in
 
   # TODO: split file for xremap settings
   hardware.uinput.enable = true;
-  services.udev.extraRules = ''
-    KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess"
-    KERNEL=="event*", NAME="input/%k", MODE="660", GROUP="input"
-  '';
+  services.udev.extraRules = builtins.readFile ./input.rules;
 
   users.users.${username}.extraGroups = [
     "input"

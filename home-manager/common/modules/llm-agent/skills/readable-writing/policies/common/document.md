@@ -71,6 +71,63 @@ Switch the retry interval to exponential backoff
 
 消した結果、本文が空になったら見出しだけを置く。
 
+### 前後から分かる語句
+
+見出し、親の項目、直前の文に書いたことを文の中の語句でもう一度書いている。
+
+#### AI版
+
+```
+## Nixで入れる
+
+最初に見つかった方法でNixから入れる。
+
+- ファイルで読む設定
+    - `xdg.configFile` などで設定ファイルを書く
+- 両方で動くアプリ
+    - 設定をモジュールに1回だけ書く
+    - 書いた設定を両方のプラットフォームに書き出す
+
+## Install with Nix
+
+Install it from Nix with the first method found.
+
+- Settings read from a file
+    - Write the settings file with `xdg.configFile`
+```
+
+#### 修正版
+
+```
+## Nixで入れる
+
+最初に見つかった方法で入れる。
+
+- ファイルで読む設定
+    - `xdg.configFile` などで書く
+- 両方で動くアプリ
+    - 設定をモジュールに1回だけ書く
+    - 両方のプラットフォームに書き出す
+
+## Install with Nix
+
+Install it with the first method found.
+
+- Settings read from a file
+    - Write them with `xdg.configFile`
+```
+
+#### 修正の型
+
+文の中の語句を1つずつ消し、見出し、親の項目、直前の文と合わせて読む。
+
+- 意味が変わらない
+    - 消す
+- 対象やタイミングが広がる
+    - 残す
+- 同じ名前の別のものと区別できなくなる
+    - 残す
+
 ### 見出しと本文のずれ
 
 見出しを立てたあと、手元にある材料で本文を埋める。

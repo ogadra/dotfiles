@@ -42,7 +42,7 @@ done
 
 # Run whichever guards the profile deployed
 for child in "$SCRIPT_DIR"/block-*.sh; do
-  printf '%s' "$GIT_SEGMENTS" | "$child"
+  printf '%s' "$GIT_SEGMENTS" | bash "$child"
   rc=$?
   [ "$rc" -ne 0 ] && exit "$rc"
 done

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Asyar Summon
+Exec=asyar-summon
+Type=Application
+NoDisplay=true

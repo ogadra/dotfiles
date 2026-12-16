@@ -13,13 +13,12 @@ let
     name = "claude-code-wrapped";
     paths = [ claude-code-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/claude \
-        --run 'export GIT_CONFIG_GLOBAL="''${GIT_CONFIG_GLOBAL:-$HOME/.claude/config/.gitconfig}"' \
-        --set-default GIT_CONFIG_SYSTEM /dev/null \
-        --set-default NODE_EXTRA_CA_CERTS /etc/ssl/certs/ca-certificates.crt \
-        --set CO_AUTHOR "Claude <noreply@anthropic.com>"
-    '';
+    postBuild = builtins.replaceStrings [ "@hkProfile@" ] (map
+      (import ../../../../lib/coerce-string.nix)
+      [
+        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+      ]
+    ) (builtins.readFile ./postBuild.sh);
   };
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
@@ -32,8 +31,7 @@ in
   home.file = {
     ".claude/settings.json".text = settingsJson;
     ".claude/themes/nerv.json".source = ./themes/nerv.json;
-    ".claude/config/.gitconfig".source =
-      shared + (if isucon then "/isucon.gitconfig" else "/.gitconfig");
+    ".claude/config/.gitconfig".source = shared + "/.gitconfig";
     ".claude/CLAUDE.md".source = import (shared + "/agents-md.nix") {
       inherit pkgs isucon;
       questions = ./questions.md;
@@ -46,15 +44,10 @@ in
 
   # Claude has no setting to disable the workspace trust dialog; accepted trust propagates to subdirectories, so seed it for the home and ghq roots.
   home.activation = lib.mkIf isucon {
-    acceptClaudeWorkspaceTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      config="$HOME/.claude.json"
-      [ -f "$config" ] || printf '{}\n' > "$config"
-      tmp=$(mktemp)
-      ${pkgs.jq}/bin/jq --arg home "$HOME" '
-        .projects[$home].hasTrustDialogAccepted = true
-        | .projects["\($home)/codes"].hasTrustDialogAccepted = true
-      ' "$config" > "$tmp" && cat "$tmp" > "$config"
-      rm -f "$tmp"
-    '';
+    acceptClaudeWorkspaceTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      builtins.replaceStrings [ "@jq@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (pkgs.jq)
+      ]) (builtins.readFile ./acceptClaudeWorkspaceTrust.sh)
+    );
   };
 }

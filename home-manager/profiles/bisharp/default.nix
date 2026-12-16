@@ -1,6 +1,7 @@
 { ... }:
 let
   appConfigs = [
+    ../../common/apps/asyar
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor
@@ -25,7 +26,9 @@ let
     ../../common/cli/gitleaks
     ../../common/cli/gnumake
     ../../common/cli/gomi
+    ../../common/cli/grok
     ../../common/cli/herdr
+    ../../common/cli/hk
     ../../common/cli/hunk
     ../../common/cli/jq
     ../../common/cli/mpv
@@ -38,6 +41,7 @@ let
   ];
 
   nixDesktopConfigs = [
+    ../../nixos/firefox
     ../../nixos/kwin
     ../../nixos/mouse
     ../../nixos/klipper

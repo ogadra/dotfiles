@@ -9,7 +9,7 @@
     kaccess."Toggle Screen Reader On and Off" = "Meta+Alt+S";
     ksmserver = {
       "Halt Without Confirmation" = [ ];
-      "Lock Session" = "Ctrl+F11";
+      "Lock Session" = "Ctrl+F10";
       "Log Out" = "Ctrl+Alt+Del";
       "Log Out Without Confirmation" = [ ];
       "LogOut" = [ ];
@@ -27,7 +27,10 @@
       "Increase Screen Brightness Small" = "Shift+Monitor Brightness Up";
       "PowerDown" = "Power Down";
       "PowerOff" = "Power Off";
-      "Sleep" = "Sleep";
+      "Sleep" = [
+        "Sleep"
+        "Ctrl+F11"
+      ];
       "Toggle Keyboard Backlight" = "Keyboard Light On/Off";
       "Turn Off Screen" = [ ];
       "powerProfile" = "Battery";

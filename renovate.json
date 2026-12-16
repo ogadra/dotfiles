@@ -38,6 +38,43 @@
       "matchStrings": ["\"version\": \"(?<currentValue>[^\"]+)\""],
       "datasourceTemplate": "custom.devin-cli",
       "depNameTemplate": "devin-cli"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the macOS apps downloaded from GitHub releases",
+      "managerFilePatterns": ["home-manager/common/apps/*/default.nix"],
+      "matchStrings": [
+        "version = \"(?<currentValue>[^\"]+)\";(?:\\n.*)*?\\n\\s*(?:dmg|zip)Url = \"https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/"
+      ],
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the DBeaver version, whose four-part tags need loose versioning",
+      "managerFilePatterns": ["home-manager/common/apps/dbeaver/default.nix"],
+      "matchStrings": ["version = \"(?<currentValue>[^\"]+)\";"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "dbeaver/dbeaver",
+      "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the Asyar version in its manifest",
+      "managerFilePatterns": ["home-manager/common/apps/asyar/manifest.json"],
+      "matchStrings": ["\"version\": \"(?<currentValue>[^\"]+)\""],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "Xoshbin/asyar",
+      "extractVersionTemplate": "^v(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Track the hk version that hk.pkl amends, following nixpkgs-unstable so it never runs ahead of the installed hk",
+      "managerFilePatterns": ["hk.pkl"],
+      "matchStrings": ["releases/download/v(?<currentValue>[^/]+)/hk@[^#]+#"],
+      "autoReplaceStringTemplate": "releases/download/v{{{newValue}}}/hk@{{{newValue}}}#",
+      "datasourceTemplate": "repology",
+      "depNameTemplate": "nix_unstable/hk"
     }
   ],
   "customDatasources": {
@@ -48,10 +85,26 @@
   },
   "packageRules": [
     {
+      "matchFileNames": ["home-manager/common/apps/*/default.nix"],
+      "postUpgradeTasks": {
+        "commands": ["node home-manager/common/apps/update-sha256.ts {{{packageFile}}}"],
+        "fileFilters": ["home-manager/common/apps/*/default.nix"],
+        "executionMode": "update"
+      }
+    },
+    {
       "matchDatasources": ["custom.devin-cli"],
       "postUpgradeTasks": {
         "commands": ["node home-manager/common/cli/devin/update-manifest.ts"],
         "fileFilters": ["home-manager/common/cli/devin/manifest.json"],
+        "executionMode": "update"
+      }
+    },
+    {
+      "matchFileNames": ["home-manager/common/apps/asyar/manifest.json"],
+      "postUpgradeTasks": {
+        "commands": ["node home-manager/common/apps/asyar/update-manifest.ts"],
+        "fileFilters": ["home-manager/common/apps/asyar/manifest.json"],
         "executionMode": "update"
       }
     },

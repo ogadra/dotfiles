@@ -2,6 +2,9 @@
   description = "ogadra's Nix Configuration";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs-discord = {
+      url = "github:NixOS/nixpkgs/81aaf405385a4a2b475fa9983647adf5e057f87b";
+    };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -21,6 +24,10 @@
     };
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
+    };
+    grok-build = {
+      url = "github:xai-org/grok-build/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8";
+      flake = false;
     };
     nix-takt = {
       url = "github:ogadra/nix-takt";
@@ -156,8 +163,8 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              ast-grep
               gitleaks
-              lefthook
               mypy
               ruff
               uv

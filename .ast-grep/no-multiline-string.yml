@@ -1,0 +1,10 @@
+id: no-multiline-string
+language: nix
+severity: error
+message: put multiline text in its own file and reference that file from Nix
+rule:
+  any:
+    - kind: indented_string_expression
+      regex: '\n'
+    - kind: string_expression
+      regex: '\n'

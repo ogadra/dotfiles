@@ -1,14 +1,15 @@
 { pkgs, lib, ... }:
+let
+  chrome = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package { inherit pkgs; };
+in
 {
-  home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ pkgs.google-chrome ];
+  home.packages = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ chrome ];
 
   home.activation.copyGoogleChrome = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
-    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      app_dst="/Applications/Google Chrome.app"
-      if [ ! -d "$app_dst" ]; then
-        cp -R "${pkgs.google-chrome}/Applications/Google Chrome.app" "$app_dst"
-        chmod -R u+w "$app_dst"
-      fi
-    ''
+    lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      builtins.replaceStrings [ "@google-chrome@" ] (map (import ../../../../lib/coerce-string.nix) [
+        (chrome)
+      ]) (builtins.readFile ./copyGoogleChrome.sh)
+    )
   );
 }

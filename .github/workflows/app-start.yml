@@ -1,0 +1,68 @@
+name: App start
+on:
+  pull_request:
+    paths:
+      - flake.lock
+      - flake.nix
+      - home-manager/common/apps/**
+      - .github/workflows/app-start.yml
+      - .github/scripts/gui_app_versions.py
+      - .github/scripts/check_app_start.py
+      - .github/scripts/lib/gui_apps.py
+      - .github/scripts/lib/app_start.py
+      - .github/scripts/lib/darwin_app.py
+      - .github/scripts/tests/test_gui_apps.py
+      - .github/scripts/tests/test_app_start.py
+      - lib/gui-app.nix
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      matrix: ${{ steps.diff.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        with:
+          determinate: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          python3 .github/scripts/gui_app_versions.py compare
+  launch:
+    needs: compare
+    if: needs.compare.outputs.matrix != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.compare.outputs.matrix) }}
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        with:
+          determinate: false
+      - if: matrix.os == 'ubuntu-latest'
+        run: |
+          if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus-x11
+      - env:
+          APP_JOB: ${{ toJSON(matrix) }}
+          APP_SECONDS: "45"
+        run: python3 .github/scripts/gui_app_versions.py run

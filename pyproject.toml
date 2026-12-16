@@ -2,10 +2,10 @@
 name = "dotfiles-scripts"
 version = "0"
 requires-python = "==3.15.*"
-dependencies = ["graphql-core==3.2.7", "tree-sitter==0.27.0", "tree-sitter-bash==0.25.1"]
+dependencies = ["graphql-core==3.3.2", "tree-sitter==0.27.0", "tree-sitter-bash==0.25.1"]
 
 [dependency-groups]
-dev = ["mypy==2.4.1", "ruff==0.17.6"]
+dev = ["mypy==2.4.1", "ruff==0.17.7"]
 
 [tool.uv]
 package = false
@@ -16,17 +16,22 @@ target-version = "py314"
 src = [
     ".github/scripts",
     "home-manager/common/modules/llm-agent/scripts/gh",
+    "home-manager/common/modules/llm-agent/scripts/tests",
     "home-manager/common/cli/claude-code/scripts",
 ]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "PTH", "RET", "RUF"]
 
+[tool.ruff.lint.per-file-ignores]
+".github/scripts/lib/gui_apps.py" = ["UP013"]
+
 [tool.mypy]
 python_version = "3.14"
 files = [
     ".github/scripts",
     "home-manager/common/modules/llm-agent/scripts/gh",
+    "home-manager/common/modules/llm-agent/scripts/tests",
     "home-manager/common/cli/claude-code/scripts",
 ]
 strict = true

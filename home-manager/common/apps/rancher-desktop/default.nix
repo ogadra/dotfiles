@@ -1,8 +1,14 @@
-{ lib, nixLib, ... }:
+{
+  config,
+  lib,
+  nixLib,
+  ...
+}:
 let
-  version = "1.25.0";
-  dmgUrl = "https://github.com/rancher-sandbox/rancher-desktop/releases/download/v${version}/Rancher.Desktop-${version}.aarch64.dmg";
-  dmgSha256 = "17b93863838fc3860d4adb0fa58a76a283011c3ea8743205b306e23f5282c671";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  dmgUrl = darwin.url;
+  dmgSha256 = darwin.sha256;
   settingsFile = "$HOME/Library/Preferences/rancher-desktop/settings.json";
 
   defaultsProfile = {
@@ -13,6 +19,7 @@ let
     application.pathManagementStrategy = "manual";
     application.telemetry.enabled = false;
     application.updater.enabled = false;
+    virtualMachine.memoryInGB = 28;
   };
 in
 {
@@ -35,21 +42,20 @@ in
     };
   };
 
-  home.activation.installRancherDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Rancher Desktop.app" ]; then
-      _dmg=$(mktemp /tmp/rancher-desktop-XXXXXX.dmg)
-      /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
-      echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
-      _mnt=$(/usr/bin/mktemp -d /tmp/rancher-desktop-mnt-XXXXXX)
-      /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -nobrowse -quiet
-      /bin/cp -R "$_mnt/Rancher Desktop.app" /Applications/
-      /usr/bin/xattr -dr com.apple.quarantine "/Applications/Rancher Desktop.app"
-      /usr/bin/hdiutil detach "$_mnt" -quiet
-      rm -f "$_dmg"
-    fi
-
-    if [ -f "${settingsFile}" ]; then
-      ${nixLib.mergeJson settingsFile { application.startInBackground = true; }}
-    fi
-  '';
+  home.activation.installRancherDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    builtins.replaceStrings
+      [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" "@settingsFile@" "@mergeSettings@" ]
+      (map (import ../../../../lib/coerce-string.nix) [
+        (config.xdg.stateHome)
+        (version)
+        (dmgUrl)
+        (dmgSha256)
+        (settingsFile)
+        (nixLib.mergeJson settingsFile {
+          application.startInBackground = true;
+          virtualMachine.memoryInGB = 28;
+        })
+      ])
+      (builtins.readFile ./installRancherDesktop.sh)
+  );
 }

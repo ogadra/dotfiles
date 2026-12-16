@@ -4,15 +4,16 @@ let
   appConfigs = [
     ../../common/apps/1password
     ../../common/apps/alt-tab
+    ../../common/apps/asyar
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor/emacs
+    ../../common/apps/espanso
     ../../common/apps/hammerspoon
     ../../common/apps/karabiner
     ../../common/apps/maccy
     ../../common/apps/macskk
     ../../common/apps/mos
-    ../../common/apps/raycast
     ../../common/apps/shottr
     ../../common/apps/terminal
   ];
@@ -27,6 +28,8 @@ let
     ../../common/cli/gitleaks
     ../../common/cli/gnumake
     ../../common/cli/gomi
+    ../../common/cli/grok
+    ../../common/cli/hk
     ../../common/cli/hunk
     ../../common/cli/ccusage
     ../../common/cli/claude-code

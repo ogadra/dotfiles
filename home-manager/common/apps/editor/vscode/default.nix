@@ -1,18 +1,18 @@
 { pkgs, lib, ... }:
 let
+  vscodeUpstream = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package {
+    inherit pkgs;
+  };
   vscode-with-ime = pkgs.symlinkJoin {
     name = "code";
     pname = "code";
-    paths = [ pkgs.vscode ];
+    paths = [ vscodeUpstream ];
     buildInputs = [ pkgs.makeWrapper ];
-    postBuild = ''
-      wrapProgram $out/bin/code \
-        --append-flags "--enable-wayland-ime"
-    '';
-    inherit (pkgs.vscode) version;
+    postBuild = builtins.readFile ./postBuild.sh;
+    inherit (vscodeUpstream) version;
     meta.mainProgram = "code";
   };
-  vscodePackage = if pkgs.stdenv.hostPlatform.isLinux then vscode-with-ime else pkgs.vscode;
+  vscodePackage = if pkgs.stdenv.hostPlatform.isLinux then vscode-with-ime else vscodeUpstream;
 in
 {
   programs = {

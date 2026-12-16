@@ -1,0 +1,7 @@
+id: no-isdarwin
+language: nix
+severity: error
+message: platform conditionals must use pkgs.stdenv.hostPlatform.isLinux (negate it for the non-Linux case)
+rule:
+  kind: identifier
+  regex: ^isDarwin$

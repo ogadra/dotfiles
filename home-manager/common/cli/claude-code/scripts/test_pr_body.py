@@ -26,7 +26,6 @@ class PrBodyTest(unittest.TestCase):
         review = self.root / "home/.claude/skills/readable-writing/scripts/review.sh"
         review.parent.mkdir(parents=True)
         review.write_text("#!/usr/bin/env bash\nprintf '[]\\n'\n")
-        review.chmod(0o755)
         self.repo = self.root / "repo"
         self.repo.mkdir()
         self.env = {
@@ -54,7 +53,11 @@ class PrBodyTest(unittest.TestCase):
 
     def run_script(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [str(SCRIPT), *args], cwd=self.repo, env=self.env, capture_output=True, text=True
+            ["bash", str(SCRIPT), *args],
+            cwd=self.repo,
+            env=self.env,
+            capture_output=True,
+            text=True,
         )
 
     def gh_args(self) -> list[str]:

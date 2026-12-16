@@ -1,8 +1,14 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  version = "2.4.1";
-  dmgUrl = "https://github.com/espanso/espanso/releases/download/v${version}/Espanso-Mac-Universal.dmg";
-  dmgSha256 = "e6aee2d9446d7625e57dafc6613add21fc7c9f709ba42f08b5ada844c6f7110a";
+  gui = import ./gui.nix;
+  version = gui.targets.aarch64-darwin.version;
+  dmgUrl = gui.targets.aarch64-darwin.url;
+  dmgSha256 = gui.targets.aarch64-darwin.sha256;
 
   yaml = pkgs.formats.yaml { };
 
@@ -148,6 +154,7 @@ lib.mkMerge [
   (lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     services.espanso = {
       enable = true;
+      package = gui.targets.x86_64-linux.package { inherit pkgs; };
 
       # KDE Plasma 6 hosts run Wayland only, so skip building the X11 variant
       x11Support = false;
@@ -166,26 +173,20 @@ lib.mkMerge [
         value.source = yaml.generate "${name}.yml" value;
       }) matches;
 
-    home.activation.installEspanso = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      if [ ! -d "/Applications/Espanso.app" ]; then
-        _dmg=$(mktemp /tmp/espanso-XXXXXX.dmg)
-        /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
-        echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
-        _mnt=$(/usr/bin/mktemp -d /tmp/espanso-mnt-XXXXXX)
-        /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -nobrowse -quiet
-        /bin/cp -R "$_mnt/Espanso.app" /Applications/
-        /usr/bin/xattr -dr com.apple.quarantine /Applications/Espanso.app
-        /usr/bin/hdiutil detach "$_mnt" -quiet
-        rm -f "$_dmg"
-      fi
-    '';
+    home.activation.installEspanso = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+      builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
+        (import ../../../../lib/coerce-string.nix)
+        [
+          (config.xdg.stateHome)
+          (version)
+          (dmgUrl)
+          (dmgSha256)
+        ]
+      ) (builtins.readFile ./installEspanso.sh)
+    );
 
-    home.activation.registerEspanso = lib.hm.dag.entryAfter [ "installEspanso" ] ''
-      _plist="$HOME/Library/LaunchAgents/com.federicoterzi.espanso.plist"
-      if [ ! -f "$_plist" ]; then
-        /Applications/Espanso.app/Contents/MacOS/espanso service register \
-          || /bin/launchctl bootstrap "gui/$(/usr/bin/id -u)" "$_plist"
-      fi
-    '';
+    home.activation.registerEspanso = lib.hm.dag.entryAfter [ "installEspanso" ] (
+      builtins.readFile ./registerEspanso.sh
+    );
   })
 ]

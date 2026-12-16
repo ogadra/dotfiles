@@ -5,9 +5,10 @@
     ./inputmethod.nix
     ./powerdevil.nix
     ./session.nix
-    ./settings.nix
     ./shortcuts
   ];
 
   programs.plasma.enable = true;
+
+  xdg.configFile."kwinrc".source = ./kwinrc;
 }
