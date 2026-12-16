@@ -74,7 +74,6 @@ rustPlatform.buildRustPackage {
     cmake
   ]
   ++ lib.optionals (!stdenv.hostPlatform.isLinux) [
-    # coreaudio-sys 0.2.18 runs bindgen, which dlopens libclang.dylib.
     rustPlatform.bindgenHook
   ];
 
