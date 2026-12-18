@@ -62,7 +62,11 @@ rustPlatform.buildRustPackage {
 
   inherit src;
 
-  patches = [ ./emacs-keys.patch ];
+  patches = [
+    ./emacs-keys.patch
+    # Bare `grok -r` opens the session picker. Ctrl+N and Ctrl+P move in that list.
+    ./session-picker.patch
+  ];
 
   cargoLock = {
     lockFile = "${src}/Cargo.lock";
