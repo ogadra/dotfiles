@@ -1,5 +1,5 @@
 let
-  version = "11.11.0";
+  version = "11.12.0";
 in
 {
   locks = [ ];
@@ -11,6 +11,6 @@ in
     failPattern = null;
     format = "zip";
     url = "https://github.com/lwouis/alt-tab-macos/releases/download/v${version}/AltTab-${version}.zip";
-    sha256 = "deebb047acfdddba0a7c2e4e395a2436ef7025ef1ef32bee0307103099844b0d";
+    sha256 = "9df3000ad4e423267c3207f7cee51f4d09b13626d11231ae9578dcb609def26e";
   };
 }
