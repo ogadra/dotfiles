@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   nerv = import ../../../theme/nerv.nix;
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
@@ -42,6 +47,7 @@ in
       inherit blurConfig;
     };
     "wezterm/color.lua".source = pkgs.replaceVars ./color.lua {
+      fontDir = "${pkgs.nerd-fonts.jetbrains-mono}/share/fonts/truetype/NerdFonts/JetBrainsMono";
       inherit (nerv.focused)
         black
         blue
@@ -89,5 +95,8 @@ in
   programs.wezterm = {
     enable = true;
     extraConfig = builtins.readFile ./extra-config.lua;
+  }
+  // lib.optionalAttrs isLinux {
+    package = (import ./gui.nix).targets.x86_64-linux.package { inherit pkgs; };
   };
 }

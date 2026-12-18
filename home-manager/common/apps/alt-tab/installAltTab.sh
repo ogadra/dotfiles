@@ -7,9 +7,18 @@ if [ ! -d "/Applications/AltTab.app" ] || [ "$(/bin/cat "$_stamp" 2>/dev/null)" 
   /usr/bin/unzip -q "$_zip" -d "$_dir"
   _running=0
   /usr/bin/pgrep -x AltTab >/dev/null && _running=1
-  /usr/bin/pkill -x AltTab 2>/dev/null || true
-  /bin/rm -rf "/Applications/AltTab.app"
+  /usr/bin/pkill -9 -x AltTab 2>/dev/null || true
+  _old=""
+  if [ -e "/Applications/AltTab.app" ]; then
+    /usr/bin/chflags -R nouchg "/Applications/AltTab.app" || true
+    /bin/chmod -R u+w "/Applications/AltTab.app" || true
+    _old="/Applications/AltTab.app.$$"
+    /bin/mv "/Applications/AltTab.app" "$_old"
+  fi
   /bin/cp -R "$_dir/AltTab.app" /Applications/
+  if [ -n "$_old" ]; then
+    /bin/rm -rf "$_old" || true
+  fi
   /usr/bin/xattr -dr com.apple.quarantine /Applications/AltTab.app
   rm -rf "$_zip" "$_dir"
   [ "$_running" = 1 ] && /usr/bin/env -i /usr/bin/open -a /Applications/AltTab.app

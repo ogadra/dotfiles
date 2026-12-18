@@ -5,9 +5,10 @@
   ...
 }:
 let
-  version = "17.0.0";
-  dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "97730c7d4dc831cf2fb5b5ee534ed19f885b205bf8470bf6b201f932046a53aa";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  dmgUrl = darwin.url;
+  dmgSha256 = darwin.sha256;
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"

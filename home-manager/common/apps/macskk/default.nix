@@ -5,9 +5,10 @@
   ...
 }:
 let
-  version = "2.23.1";
-  dmgUrl = "https://github.com/mtgto/macSKK/releases/download/${version}/macSKK-${version}.dmg";
-  dmgSha256 = "f94ddd4d8d267bee35f7da98407b42430b7382633c51be79a299e931a45a8ade";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  dmgUrl = darwin.url;
+  dmgSha256 = darwin.sha256;
 
   # An input method under ~/Library/Input Methods/ installs without sudo
   installDir = "$HOME/Library/Input Methods";

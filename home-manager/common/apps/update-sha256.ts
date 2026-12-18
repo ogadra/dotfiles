@@ -25,7 +25,7 @@ async function candidateUrls(template: string): Promise<string[]> {
 
 const file = process.argv[2];
 if (file === undefined) {
-  throw new Error("usage: node update-sha256.ts <default.nix>");
+  throw new Error("usage: node update-sha256.ts <gui.nix>");
 }
 let source = await readFile(file, "utf8");
 
@@ -41,11 +41,11 @@ function setBinding(name: string, value: string): void {
   source = source.replace(new RegExp(`^(\\s*${name} = ")[^"]*(";)`, "m"), `$1${value}$2`);
 }
 
-const kind = /^\s*dmgUrl = /m.test(source) ? "dmg" : "zip";
 const version = binding("version");
-let template = binding(`${kind}Url`).replaceAll("${version}", version);
+let template = binding("url").replaceAll("${version}", version);
 
 if (template.includes("${build}")) {
+  binding("build");
   const [before, after] = template.split("${build}").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const pattern = new RegExp(`^${before}([^/]+)${after}$`);
   const build = (await candidateUrls(template)).map((url) => pattern.exec(url)?.[1]).find((value) => value !== undefined);
@@ -63,5 +63,6 @@ if (!response.ok) {
 const sha256 = createHash("sha256")
   .update(Buffer.from(await response.arrayBuffer()))
   .digest("hex");
-setBinding(`${kind}Sha256`, sha256);
+binding("sha256");
+setBinding("sha256", sha256);
 await writeFile(file, source);

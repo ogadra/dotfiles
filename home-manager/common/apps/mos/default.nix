@@ -1,9 +1,9 @@
 { config, lib, ... }:
 let
-  version = "4.4.1";
-  build = "20261204.4";
-  zipUrl = "https://github.com/Caldis/Mos/releases/download/${version}/Mos.Versions.${version}-${build}.zip";
-  zipSha256 = "afe26832ecc154bf85d7c44e112f6c2baf3d6a42adcea9fed3e2603b0caf6c35";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  zipUrl = darwin.url;
+  zipSha256 = darwin.sha256;
 in
 {
   targets.darwin.defaults."com.caldis.Mos" = {

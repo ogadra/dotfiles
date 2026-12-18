@@ -5,9 +5,10 @@
   ...
 }:
 let
-  version = "1.25.0";
-  dmgUrl = "https://github.com/rancher-sandbox/rancher-desktop/releases/download/v${version}/Rancher.Desktop-${version}.aarch64.dmg";
-  dmgSha256 = "17b93863838fc3860d4adb0fa58a76a283011c3ea8743205b306e23f5282c671";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  dmgUrl = darwin.url;
+  dmgSha256 = darwin.sha256;
   settingsFile = "$HOME/Library/Preferences/rancher-desktop/settings.json";
 
   defaultsProfile = {
