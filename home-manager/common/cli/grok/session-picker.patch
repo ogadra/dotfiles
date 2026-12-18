@@ -298,3 +298,71 @@ diff --git a/crates/codegen/xai-grok-pager/docs/user-guide/17-sessions.md b/crat
  
  ### From the Welcome Screen
  
+diff --git a/crates/codegen/xai-grok-pager/src/app/mod.rs b/crates/codegen/xai-grok-pager/src/app/mod.rs
+--- a/crates/codegen/xai-grok-pager/src/app/mod.rs
++++ b/crates/codegen/xai-grok-pager/src/app/mod.rs
+@@ -701,6 +701,22 @@
+         longest_step,
+     })
+ }
++/// Keep bare `-r`'s empty sentinel so the event loop opens the picker. Other resume flags are already applied by materialize_startup.
++fn args_for_event_loop(args: PagerArgs) -> PagerArgs {
++    let resume_session = if args.open_session_picker_at_startup() {
++        args.resume_session.clone()
++    } else {
++        None
++    };
++    PagerArgs {
++        resume_session,
++        load_session: None,
++        continue_last_session: false,
++        session_id: None,
++        fork_session: false,
++        ..args
++    }
++}
+ /// Main entry point: connect to agent, init terminal, run event loop, restore.
+ /// If a session ID is provided via `--resume` / `--load` / `--continue`, the pager skips the welcome screen and immediately loads that session.
+ /// The load replays the session's history; sessions not found locally are restored from remote storage.
+@@ -1168,13 +1184,6 @@
+     let agent_guard =
+         crate::acp::spawn::AgentShutdownGuard::new(cancel.clone(), connection.agent_thread.take());
+-    let effective_args = PagerArgs {
+-        resume_session: None,
+-        load_session: None,
+-        continue_last_session: false,
+-        session_id: None,
+-        fork_session: false,
+-        ..args
+-    };
++    let effective_args = args_for_event_loop(args);
+     let term_state = event_loop::TerminalState {
+         is_control_mode,
+         screen_mode,
+@@ -2107,6 +2116,26 @@
+         assert_eq!(args.resume_session.as_deref(), Some(""));
+         assert!(args.resume_most_recent());
+     }
++    #[test]
++    fn bare_resume_reaches_the_event_loop_as_the_picker_sentinel() {
++        let args = try_parse_pager(&["grok", "-r"]).unwrap();
++        let effective = super::args_for_event_loop(args);
++        assert!(effective.open_session_picker_at_startup());
++    }
++    #[test]
++    fn resume_with_id_is_cleared_before_the_event_loop() {
++        let args = try_parse_pager(&["grok", "-r", "sess-1"]).unwrap();
++        let effective = super::args_for_event_loop(args);
++        assert!(effective.resume_session.is_none());
++        assert!(!effective.open_session_picker_at_startup());
++    }
++    #[test]
++    fn continue_is_cleared_before_the_event_loop() {
++        let args = try_parse_pager(&["grok", "-c"]).unwrap();
++        let effective = super::args_for_event_loop(args);
++        assert!(!effective.continue_last_session);
++        assert!(!effective.open_session_picker_at_startup());
++    }
+     #[test]
+     fn cli_resume_with_id_is_not_most_recent() {
+         let args = try_parse_pager(&["grok-pager", "--resume", "abc-123"]).unwrap();
