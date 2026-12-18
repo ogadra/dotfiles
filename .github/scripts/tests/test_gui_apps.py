@@ -55,7 +55,7 @@ LITERALS = {
     "home-manager/common/apps/dbeaver/gui.nix": "26.3.0",
     "home-manager/common/apps/hammerspoon/gui.nix": "1.1.1",
     "home-manager/common/apps/karabiner/gui.nix": "17.0.0",
-    "home-manager/common/apps/macskk/gui.nix": "2.23.1",
+    "home-manager/common/apps/macskk/gui.nix": "2.23.2",
     "home-manager/common/apps/mos/gui.nix": "4.4.1",
     "home-manager/common/apps/rancher-desktop/gui.nix": "1.25.0",
     "home-manager/common/apps/shottr/gui.nix": "1.9.1",
