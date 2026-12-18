@@ -10,7 +10,6 @@ let
   baseModules = [
     ./configuration.nix
     ./settings/programs/codex.nix
-    ./settings/programs/obs.nix
     ./settings/security/sudo.nix
     ../common/pki.nix
     ../profiles/${profile}
