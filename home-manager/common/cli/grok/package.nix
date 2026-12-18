@@ -44,6 +44,16 @@ let
       ]
     ) (builtins.readFile ./rg.sh)
   );
+  grokJemalloc =
+    if stdenv.hostPlatform.isLinux then
+      jemalloc
+    else
+      (jemalloc.override { stripPrefix = false; }).overrideAttrs (old: {
+        configureFlags = old.configureFlags ++ [
+          "--with-jemalloc-prefix=_rjem_"
+          "--with-private-namespace=_rjem_"
+        ];
+      });
 in
 rustPlatform.buildRustPackage {
   pname = "grok";
@@ -76,11 +86,14 @@ rustPlatform.buildRustPackage {
     pkg-config
     protobuf
     cmake
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isLinux) [
+    rustPlatform.bindgenHook
   ];
 
   # cargoSetupHook rejects the vendored copies of these libraries.
   buildInputs = [
-    jemalloc
+    grokJemalloc
     # 1.9.7 is inside libgit2-sys 0.18's accepted range 1.9.0..1.10.0.
     libgit2
     oniguruma
@@ -96,7 +109,7 @@ rustPlatform.buildRustPackage {
     # openssl-sys links pkgs.openssl instead of compiling its bundled copy.
     OPENSSL_NO_VENDOR = "1";
     # cargoSetupHook points JEMALLOC_OVERRIDE at an empty path. nixpkgs jemalloc 5.4.0 is built with --enable-prof.
-    JEMALLOC_OVERRIDE = "${lib.getLib jemalloc}/lib/libjemalloc${stdenv.hostPlatform.extensions.sharedLibrary}";
+    JEMALLOC_OVERRIDE = "${lib.getLib grokJemalloc}/lib/libjemalloc${stdenv.hostPlatform.extensions.sharedLibrary}";
     # Release builds download rg. The sandbox has no network, so both build scripts copy this file instead.
     GROK_TOOLS_BUNDLE_RG_PATH = "${rg}/rg";
     GROK_SHELL_BUNDLE_RG_PATH = "${rg}/rg";
