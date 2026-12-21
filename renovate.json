@@ -42,9 +42,9 @@
     {
       "customType": "regex",
       "description": "Track the macOS apps downloaded from GitHub releases",
-      "managerFilePatterns": ["home-manager/common/apps/*/default.nix"],
+      "managerFilePatterns": ["home-manager/common/apps/*/gui.nix"],
       "matchStrings": [
-        "version = \"(?<currentValue>[^\"]+)\";(?:\\n.*)*?\\n\\s*(?:dmg|zip)Url = \"https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/"
+        "version = \"(?<currentValue>[^\"]+)\";(?:\\n.*)*?\\n\\s*url = \"https://github\\.com/(?<depName>[^/]+/[^/]+)/releases/download/"
       ],
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^v?(?<version>.+)$"
@@ -52,7 +52,7 @@
     {
       "customType": "regex",
       "description": "Track the DBeaver version, whose four-part tags need loose versioning",
-      "managerFilePatterns": ["home-manager/common/apps/dbeaver/default.nix"],
+      "managerFilePatterns": ["home-manager/common/apps/dbeaver/gui.nix"],
       "matchStrings": ["version = \"(?<currentValue>[^\"]+)\";"],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "dbeaver/dbeaver",
@@ -85,10 +85,10 @@
   },
   "packageRules": [
     {
-      "matchFileNames": ["home-manager/common/apps/*/default.nix"],
+      "matchFileNames": ["home-manager/common/apps/*/gui.nix"],
       "postUpgradeTasks": {
         "commands": ["node home-manager/common/apps/update-sha256.ts {{{packageFile}}}"],
-        "fileFilters": ["home-manager/common/apps/*/default.nix"],
+        "fileFilters": ["home-manager/common/apps/*/gui.nix"],
         "executionMode": "update"
       }
     },

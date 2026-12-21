@@ -51,17 +51,17 @@ PACKAGE = "home-manager/common/apps/asyar/package.nix"
 PASSWORD = "home-manager/common/apps/1password/gui.nix"
 
 LITERALS = {
-    "home-manager/common/apps/alt-tab/gui.nix": "11.11.0",
-    "home-manager/common/apps/dbeaver/gui.nix": "26.3.0",
-    "home-manager/common/apps/hammerspoon/gui.nix": "1.1.1",
-    "home-manager/common/apps/karabiner/gui.nix": "17.0.0",
-    "home-manager/common/apps/macskk/gui.nix": "2.23.1",
-    "home-manager/common/apps/maccy/gui.nix": "2.8.0",
-    "home-manager/common/apps/mos/gui.nix": "4.4.1",
-    "home-manager/common/apps/rancher-desktop/gui.nix": "1.25.0",
-    "home-manager/common/apps/shottr/gui.nix": "1.9.1",
-    DISCORD: "0.0.424",
-    "home-manager/common/apps/espanso/gui.nix": "2.4.1",
+    "home-manager/common/apps/alt-tab/gui.nix",
+    "home-manager/common/apps/dbeaver/gui.nix",
+    "home-manager/common/apps/hammerspoon/gui.nix",
+    "home-manager/common/apps/karabiner/gui.nix",
+    "home-manager/common/apps/macskk/gui.nix",
+    "home-manager/common/apps/maccy/gui.nix",
+    "home-manager/common/apps/mos/gui.nix",
+    "home-manager/common/apps/rancher-desktop/gui.nix",
+    "home-manager/common/apps/shottr/gui.nix",
+    DISCORD,
+    "home-manager/common/apps/espanso/gui.nix",
 }
 BINS = {
     ASYAR: "asyar",
@@ -552,16 +552,13 @@ class JobJsonTest(unittest.TestCase):
 
 
 class RepoFilesTest(unittest.TestCase):
-    def test_gui_files_cover_the_apps_and_keep_versions_with_the_app(self) -> None:
+    def test_gui_files_cover_the_apps(self) -> None:
         found = {
             path.relative_to(ROOT).as_posix()
             for path in (ROOT / "home-manager/common/apps").rglob("gui.nix")
         }
-        self.assertEqual(found, set(LITERALS) | set(BINS) | {PASSWORD})
+        self.assertEqual(found, LITERALS | set(BINS) | {PASSWORD})
         self.assertNotIn("home-manager/common/apps/raycast/gui.nix", found)
-        for path, version in LITERALS.items():
-            text = (ROOT / path).read_text(encoding="utf-8")
-            self.assertIn(f'version = "{version}"', text)
         for path, bin_name in BINS.items():
             text = (ROOT / path).read_text(encoding="utf-8")
             self.assertIn(f'bin = "{bin_name}"', text)
