@@ -24,7 +24,7 @@ let
 
   settingsJson = builtins.toJSON (import ./settings.nix { inherit hooksConfig isucon; });
   skills = import (shared + "/skills.nix") { inherit lib isucon; };
-  # @questions@ is filled from this agent's questions.md. The shared skill list leaves these two files out.
+  # @questions@ becomes this agent's question tool name. The shared skill list leaves these two files out.
   questionSkills = import (shared + "/skill-questions.nix") {
     inherit pkgs lib isucon;
     questions = ./questions.md;

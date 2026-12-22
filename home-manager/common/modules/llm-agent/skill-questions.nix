@@ -6,9 +6,12 @@
 }:
 let
   skills = import ./skills.nix { inherit lib isucon; };
-  # Each agent names a different question tool, so the same placeholder is filled from that agent's questions.md.
-  questionsText = pkgs.lib.removeSuffix "\n" (builtins.readFile questions);
-  substitute = source: pkgs.replaceVars source { questions = questionsText; };
+  # A skill's @questions@ is the tool name on the first line of questions.md. AGENTS.md still receives the whole file.
+  first = lib.head (lib.splitString "\n" (builtins.readFile questions));
+  toolName =
+    assert lib.hasPrefix "- " first && lib.hasSuffix "ツールで聞く" first;
+    lib.removeSuffix "ツールで聞く" (lib.removePrefix "- " first);
+  substitute = source: pkgs.replaceVars source { questions = toolName; };
 in
 {
   "orchestrator/SKILL.md" = substitute skills."orchestrator/SKILL.md";

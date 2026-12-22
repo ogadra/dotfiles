@@ -5,7 +5,7 @@
 }:
 let
   skills = import ./skills.nix { inherit lib isucon; };
-  # These two keep @questions@, and each agent substitutes its own questions.md into the directory it prefers.
+  # These two keep @questions@, and each agent fills that tool name into the directory it prefers.
   shared = removeAttrs skills [
     "orchestrator/SKILL.md"
     "review/SKILL.md"
