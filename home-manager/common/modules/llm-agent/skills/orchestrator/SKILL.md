@@ -76,7 +76,7 @@ disable-model-invocation: true
 
 ## 道具の使い分け
 
-初回の指示は指示ファイルに書き、そのパスを `orchestrator-lane.sh` に渡してagentの起動引数に載せる。それ以外のメッセージは向きを問わずClaude Codeの `SendMessage` で送る。
+初回の指示は指示ファイルに書き、そのパスを `orchestrator-lane.sh` に渡す。スクリプトは親ペインのagentを `herdr agent start --kind` にし、指示を `herdr agent prompt` で渡す。それ以外のメッセージは向きを問わずClaude Codeの `SendMessage` で送る。
 
 宛先は相手のセッション名にする。
 
@@ -370,7 +370,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 bash ~/.claude/scripts/orchestrator-close.sh <pane_id>
 ```
 
-実行すると、レーンのタブが閉じ、そのレーンは `claude -r` の候補に出なくなる。「レーンを起動し直す」の手順で起動し直したレーンは、閉じる前の続きから動く。
+実行すると、レーンのタブが閉じる。「レーンを起動し直す」の手順で起動し直したレーンは、同じkindの新しいセッションで同じ指示ファイルを受け取る。
 
 ## ワーカーへ渡す指示文の雛形
 
