@@ -144,7 +144,8 @@ rec {
       target = spec.targets.${system};
     in
     if target ? package then
-      (target.package { inherit pkgs inputs; }).version
+      # getVersion uses the version attribute, and otherwise the version carried in the derivation name.
+      pkgs.lib.getVersion (target.package { inherit pkgs inputs; })
     else if builtins.isString target.version then
       target.version
     else if builtins.isFunction target.version then
