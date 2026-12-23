@@ -9,6 +9,9 @@ in
       bin = "discord";
       args = [
         "--no-sandbox"
+        "--disable-setuid-sandbox"
+        "--no-zygote"
+        "--ozone-platform=x11"
         "--disable-gpu"
         "--disable-dev-shm-usage"
       ];

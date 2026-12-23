@@ -5,6 +5,8 @@ import threading
 import time
 from collections.abc import Mapping
 
+_OUTPUT_LIMIT = 4000
+
 
 def start_app(
     command: list[str],
@@ -19,6 +21,7 @@ def start_app(
     if fail_pattern == "":
         raise ValueError("fail_pattern is empty")
     matched: list[str] = []
+    captured: list[str] = []
     proc = subprocess.Popen(
         command,
         stdout=subprocess.PIPE,
@@ -29,7 +32,11 @@ def start_app(
         start_new_session=True,
         env=None if env is None else dict(env),
     )
-    thread = threading.Thread(target=_read_output, args=(proc, fail_pattern, matched), daemon=True)
+    thread = threading.Thread(
+        target=_read_output,
+        args=(proc, fail_pattern, matched, captured),
+        daemon=True,
+    )
     thread.start()
     try:
         deadline = time.monotonic() + seconds
@@ -42,7 +49,7 @@ def start_app(
             thread.join(timeout=2)
             if matched:
                 raise RuntimeError(f"matched {fail_pattern}: {matched[0].rstrip()}")
-            raise RuntimeError(f"exited {code}")
+            raise RuntimeError(_exit_error(code, captured))
         return "still running"
     finally:
         _terminate(proc)
@@ -51,10 +58,27 @@ def start_app(
             proc.stdout.close()
 
 
-def _read_output(proc: subprocess.Popen[str], fail_pattern: str | None, matched: list[str]) -> None:
+def _exit_error(code: int, captured: list[str]) -> str:
+    detail = "".join(captured).strip()
+    if detail == "":
+        return f"exited {code}"
+    return f"exited {code}: {detail}"
+
+
+def _read_output(
+    proc: subprocess.Popen[str],
+    fail_pattern: str | None,
+    matched: list[str],
+    captured: list[str],
+) -> None:
     if proc.stdout is None:
         return
+    kept = 0
     for line in proc.stdout:
+        if kept < _OUTPUT_LIMIT:
+            piece = line[: _OUTPUT_LIMIT - kept]
+            captured.append(piece)
+            kept += len(piece)
         if fail_pattern is not None and fail_pattern in line and not matched:
             matched.append(line)
 
