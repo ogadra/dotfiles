@@ -12,11 +12,11 @@ permissions:
 concurrency:
   group: merge-freeze
 jobs:
-  merge-freeze:
+  post-status:
     runs-on: ubuntu-latest
     steps:
-      # Holds the `merge-freeze` status at `pending` on Renovate PRs until they are FREEZE_DAYS old, and reports success on the other open PRs so the required check passes there.
-      - name: Report the freeze status on every open PR
+      # Posts one `success` per commit. Branches matching FROZEN_BRANCH_GLOB get no status for FREEZE_DAYS after `createdAt`.
+      - name: Post one merge-freeze success on each open PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -28,22 +28,24 @@ jobs:
             --json headRefName,headRefOid,createdAt \
             --jq '.[] | [.headRefName, .headRefOid, .createdAt] | @tsv' \
           | while IFS=$'\t' read -r branch sha created; do
-              state=success
               description="Not under a merge freeze"
               # shellcheck disable=SC2254
               case "$branch" in
                 $FROZEN_BRANCH_GLOB)
                   thaws_at=$(( $(date -u -d "$created" +%s) + FREEZE_DAYS * 86400 ))
                   if [ "$now" -lt "$thaws_at" ]; then
-                    state=pending
-                    description="Frozen until $(date -u -d "@$thaws_at" +'%Y-%m-%d %H:%M UTC')"
-                  else
-                    description="Freeze period is over"
+                    continue
                   fi
+                  description="Freeze period is over"
                   ;;
               esac
+              current=$(gh api "repos/$REPO/commits/$sha/status" \
+                --jq '[.statuses[] | select(.context == "merge-freeze") | .state][0] // ""')
+              if [ "$current" = "success" ]; then
+                continue
+              fi
               gh api -X POST "repos/$REPO/statuses/$sha" \
-                -f state="$state" \
+                -f state=success \
                 -f context=merge-freeze \
                 -f description="$description" > /dev/null
             done
