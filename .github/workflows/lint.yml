@@ -16,6 +16,13 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.15.3"
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          git show "$BASE_SHA:pyproject.toml" > "$RUNNER_TEMP/base-pyproject.toml"
+          uv run --locked python .github/scripts/check_pin_regression.py "$RUNNER_TEMP/base-pyproject.toml" pyproject.toml
       - run: uv run --locked ruff format --check .github/scripts home-manager/common/modules/llm-agent/scripts/gh home-manager/common/modules/llm-agent/scripts/tests home-manager/common/cli/claude-code/scripts
       - run: uv run --locked ruff check .github/scripts home-manager/common/modules/llm-agent/scripts/gh home-manager/common/modules/llm-agent/scripts/tests home-manager/common/cli/claude-code/scripts
       - run: uv run --locked mypy
