@@ -1,5 +1,7 @@
 name: Merge freeze
 on:
+  pull_request:
+    types: [opened, reopened, synchronize]
   schedule:
     - cron: "5 * * * *"
   workflow_dispatch:
@@ -10,7 +12,7 @@ permissions:
 concurrency:
   group: merge-freeze
 jobs:
-  merge-freeze:
+  post-status:
     runs-on: ubuntu-latest
     steps:
       # Posts one `success` per commit. Branches matching FROZEN_BRANCH_GLOB get no status for FREEZE_DAYS after `createdAt`.
