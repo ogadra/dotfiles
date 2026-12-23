@@ -13,6 +13,9 @@ in
         "--ozone-platform-hint=x11"
         "--ozone-platform=x11"
         "--disable-gpu"
+        "--disable-gpu-sandbox"
+        "--use-angle=swiftshader"
+        "--enable-unsafe-swiftshader"
         "--disable-dev-shm-usage"
       ];
       failPattern = "fatal: Error:";

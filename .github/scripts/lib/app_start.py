@@ -75,10 +75,14 @@ def _read_output(
         return
     kept = 0
     for line in proc.stdout:
-        if kept < _OUTPUT_LIMIT:
-            piece = line[: _OUTPUT_LIMIT - kept]
-            captured.append(piece)
-            kept += len(piece)
+        captured.append(line)
+        kept += len(line)
+        while kept > _OUTPUT_LIMIT and len(captured) > 1:
+            kept -= len(captured[0])
+            del captured[0]
+        if kept > _OUTPUT_LIMIT:
+            captured[0] = captured[0][kept - _OUTPUT_LIMIT :]
+            kept = _OUTPUT_LIMIT
         if fail_pattern is not None and fail_pattern in line and not matched:
             matched.append(line)
 

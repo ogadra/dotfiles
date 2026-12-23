@@ -37,6 +37,17 @@ class StartAppTest(unittest.TestCase):
         self.assertIn("exited 133", message)
         self.assertIn("zygote trap", message)
 
+    def test_keeps_the_end_of_a_long_exit_log(self) -> None:
+        script = (
+            "import sys; sys.stdout.write('x' * 5000 + 'END\\n'); sys.stdout.flush(); "
+            "raise SystemExit(133)"
+        )
+        with self.assertRaises(RuntimeError) as caught:
+            start_app([sys.executable, "-c", script], 2, None)
+        message = str(caught.exception)
+        self.assertIn("END", message)
+        self.assertNotIn("x" * 4000, message)
+
     def test_fails_when_the_log_matches(self) -> None:
         script = "import time; print('fatal: Error: boom', flush=True); time.sleep(30)"
         with self.assertRaises(RuntimeError) as caught:
