@@ -59,13 +59,13 @@ let
         installPhase = builtins.readFile ./install-summon.sh;
       };
     in
+    # symlinkJoin exposes version only from the pname and version arguments.
     symlinkJoin {
-      name = "${pname}-${version}";
+      inherit pname version meta;
       paths = [
         app
         summon
       ];
-      inherit meta;
     };
 in
 if stdenvNoCC.hostPlatform.isLinux then linux else darwin
