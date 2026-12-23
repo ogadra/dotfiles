@@ -160,6 +160,7 @@ def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
         env.pop("WAYLAND_DISPLAY", None)
         if job["name"] == "wezterm":
             env["WEZTERM_LOG"] = "debug"
+            env["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
         out = nix_build(build_expr(job, Path.cwd()))
         binary = Path(out) / "bin" / job["bin"]
         if not binary.is_file():
