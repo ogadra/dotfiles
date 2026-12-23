@@ -162,6 +162,9 @@ def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
             env["WEZTERM_LOG"] = "debug"
             env["GALLIUM_DRIVER"] = "llvmpipe"
             env["LIBGL_DRIVERS_PATH"] = "/usr/lib/x86_64-linux-gnu/dri"
+            system_lib = "/usr/lib/x86_64-linux-gnu"
+            current = env.get("LD_LIBRARY_PATH", "")
+            env["LD_LIBRARY_PATH"] = f"{current}:{system_lib}" if current else system_lib
             vendor = work / "egl-vendor.json"
             vendor.write_text(
                 '{"file_format_version":"1.0.0","ICD":'
