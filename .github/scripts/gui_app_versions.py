@@ -226,7 +226,7 @@ def eval_versions(
 def eval_tree(root: Path, targets: list[App], pins: dict[str, Pin]) -> dict[str, str]:
     if not targets:
         return {}
-    parsed = nix_json(versions_expr(root, tuple(targets), pins))
+    parsed = nix_json(versions_expr(root, tuple(targets), pins, Path.cwd()))
     if set(parsed) != {target["name"] for target in targets}:
         raise RuntimeError(f"version keys disagree: {sorted(parsed)}")
     versions: dict[str, str] = {}
