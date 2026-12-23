@@ -10,6 +10,9 @@ in
       args = [
         "start"
         "--always-new-process"
+        "--"
+        "/bin/sleep"
+        "3600"
       ];
       failPattern = null;
       package = wezterm;
