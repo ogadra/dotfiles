@@ -10,7 +10,7 @@ in
       args = [
         "--no-sandbox"
         "--disable-setuid-sandbox"
-        "--no-zygote"
+        "--ozone-platform-hint=x11"
         "--ozone-platform=x11"
         "--disable-gpu"
         "--disable-dev-shm-usage"
