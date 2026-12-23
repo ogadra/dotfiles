@@ -10,6 +10,10 @@ in
       args = [
         "start"
         "--always-new-process"
+        "--config"
+        "enable_wayland=false"
+        "--config"
+        "front_end=\"Software\""
         "--"
         "/bin/sleep"
         "3600"

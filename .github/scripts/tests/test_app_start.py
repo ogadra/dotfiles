@@ -29,6 +29,14 @@ class StartAppTest(unittest.TestCase):
             start_app([sys.executable, "-c", "raise SystemExit(1)"], 2, None)
         self.assertIn("exited 1", str(caught.exception))
 
+    def test_includes_the_output_when_the_process_exits(self) -> None:
+        script = "print('zygote trap', flush=True); raise SystemExit(133)"
+        with self.assertRaises(RuntimeError) as caught:
+            start_app([sys.executable, "-c", script], 2, None)
+        message = str(caught.exception)
+        self.assertIn("exited 133", message)
+        self.assertIn("zygote trap", message)
+
     def test_fails_when_the_log_matches(self) -> None:
         script = "import time; print('fatal: Error: boom', flush=True); time.sleep(30)"
         with self.assertRaises(RuntimeError) as caught:
