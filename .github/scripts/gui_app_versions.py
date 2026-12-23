@@ -160,7 +160,15 @@ def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
         env.pop("WAYLAND_DISPLAY", None)
         if job["name"] == "wezterm":
             env["WEZTERM_LOG"] = "debug"
-            env["__EGL_VENDOR_LIBRARY_FILENAMES"] = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+            env["GALLIUM_DRIVER"] = "llvmpipe"
+            env["LIBGL_DRIVERS_PATH"] = "/usr/lib/x86_64-linux-gnu/dri"
+            vendor = work / "egl-vendor.json"
+            vendor.write_text(
+                '{"file_format_version":"1.0.0","ICD":'
+                '{"library_path":"/usr/lib/x86_64-linux-gnu/libEGL_mesa.so.0"}}\n',
+                encoding="utf-8",
+            )
+            env["__EGL_VENDOR_LIBRARY_FILENAMES"] = str(vendor)
         out = nix_build(build_expr(job, Path.cwd()))
         binary = Path(out) / "bin" / job["bin"]
         if not binary.is_file():
