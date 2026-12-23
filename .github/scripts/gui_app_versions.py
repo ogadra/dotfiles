@@ -180,7 +180,7 @@ def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
         env["GDK_BACKEND"] = "x11"
         env["ELECTRON_OZONE_PLATFORM_HINT"] = "x11"
         env["FONTCONFIG_FILE"] = isolate_fontconfig(
-            Path(env["HOME"]), Path("/usr/share/fonts/truetype/liberation2")
+            Path(env["HOME"]), Path("/usr/share/fonts/truetype/liberation")
         )
         env.pop("WAYLAND_DISPLAY", None)
         out = nix_build(build_expr(job, Path.cwd()))
