@@ -64,7 +64,7 @@ jobs:
             sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
           fi
           sudo apt-get update
-          sudo apt-get install -y xvfb dbus-x11
+          sudo apt-get install -y xvfb dbus-x11 fonts-liberation
       - env:
           APP_JOB: ${{ toJSON(matrix) }}
           APP_SECONDS: "45"

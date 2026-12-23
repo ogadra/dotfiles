@@ -15,6 +15,28 @@ from lib.app_start import start_app
 from lib.darwin_app import bundle_executable, extract_app, fetchurl_expr
 
 
+class FontconfigTest(unittest.TestCase):
+    def test_points_fontconfig_at_a_private_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "source"
+            source.mkdir()
+            (source / "One.ttf").write_bytes(b"font")
+            home = root / "home"
+            home.mkdir()
+            conf = Path(gui_app_versions.isolate_fontconfig(home, source))
+            text = conf.read_text(encoding="utf-8")
+            self.assertTrue((home / "fonts" / "One.ttf").is_file())
+            self.assertIn(str(home / "fonts"), text)
+            self.assertIn(str(home / ".cache" / "fontconfig"), text)
+
+    def test_rejects_a_missing_font_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaises(RuntimeError):
+                gui_app_versions.isolate_fontconfig(root / "home", root / "missing")
+
+
 class StartAppTest(unittest.TestCase):
     def test_rejects_a_non_positive_duration_or_an_empty_command(self) -> None:
         with self.assertRaises(ValueError):
