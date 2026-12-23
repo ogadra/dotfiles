@@ -25,12 +25,9 @@ Nix Flakes + Home Managerで管理するdotfiles。これらのマシンで使�
 
 - nixpkgsのrevは、コミット日から3日以上経ったものを採用する
 - `merge-freeze`
-    - `.github/workflows/merge-freeze.yml` が毎時、開いているPRのheadへstatusを付ける
-    - 1コミットに `success` を1件付ける。すでに `success` なら付け直さない
-    - Renovateのブランチ(`renovate/*`)では、PRを作ってから3日間statusを付けず、その後 `success` を付ける
-    - それ以外のブランチでは `success` を付ける
-    - `pull_request` では動かさない
-- `merge-freeze` が `success` になっていないPRはマージしない
+    - `.github/workflows/merge-freeze.yml` が毎時、開いているPRへ付けるstatus
+    - Renovateのブランチ(`renovate/*`)は、作ってから3日間statusが無く、その後 `success` になる
+    - それ以外のブランチは `success` になる
 
 ## ファイルの置き場所
 

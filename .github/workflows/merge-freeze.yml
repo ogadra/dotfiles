@@ -13,7 +13,7 @@ jobs:
   merge-freeze:
     runs-on: ubuntu-latest
     steps:
-      # Posts one `success` per commit and skips a commit whose latest `merge-freeze` state is already `success`, because GitHub keeps at most 1000 statuses for one context. Renovate branches matching FROZEN_BRANCH_GLOB get no status until FREEZE_DAYS (3) after `createdAt`, so the required check stays unsatisfied during the freeze. `pull_request` is not a trigger: that job check is also named `merge-freeze`.
+      # Posts one `success` per commit. Branches matching FROZEN_BRANCH_GLOB get no status for FREEZE_DAYS after `createdAt`.
       - name: Post one merge-freeze success on each open PR
         env:
           GH_TOKEN: ${{ github.token }}
