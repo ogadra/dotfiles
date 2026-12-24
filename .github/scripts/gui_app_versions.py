@@ -132,13 +132,17 @@ def compare_command() -> None:
     github_output("matrix", json.dumps([job_json(job) for job in launches], separators=(",", ":")))
 
 
+def _app_tempdir(prefix: str) -> Path:
+    return Path(tempfile.mkdtemp(prefix=prefix, dir="/tmp"))
+
+
 def run_command() -> None:
     job = job_from_env()
     seconds = required_seconds()
-    home = Path(tempfile.mkdtemp(prefix="app-start-home-"))
-    runtime = Path(tempfile.mkdtemp(prefix="app-start-runtime-"))
+    home = _app_tempdir("app-start-home-")
+    runtime = _app_tempdir("app-start-runtime-")
     runtime.chmod(0o700)
-    work = Path(tempfile.mkdtemp(prefix="app-start-work-"))
+    work = _app_tempdir("app-start-work-")
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["XDG_RUNTIME_DIR"] = str(runtime)

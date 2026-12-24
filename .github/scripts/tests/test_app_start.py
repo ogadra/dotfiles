@@ -61,6 +61,17 @@ class StartAppTest(unittest.TestCase):
         code = main(["--seconds", "2", "--", sys.executable, "-c", "raise SystemExit(1)"])
         self.assertEqual(code, 1)
 
+    def test_temp_home_keeps_the_vscode_socket_within_103_chars(self) -> None:
+        long_tmp = "/var/folders/td/" + ("a" * 40) + "/T"
+        with patch.dict(os.environ, {"TMPDIR": long_tmp}):
+            home = gui_app_versions._app_tempdir("app-start-home-")
+        try:
+            sock = home.resolve() / "Library/Application Support/Code/1.15-main.sock"
+            self.assertLessEqual(len(str(sock)), 103)
+            self.assertFalse(str(home.resolve()).startswith("/var/folders/"))
+        finally:
+            home.rmdir()
+
     def _wait_until_dead(self, pid: int) -> None:
         for _ in range(50):
             try:
