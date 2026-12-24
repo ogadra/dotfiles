@@ -392,7 +392,12 @@ def metadata_expr(root: Path, paths: tuple[str, ...]) -> str:
     return f"let\n  gui = import {nix_path(root / 'lib/gui-app.nix')};\nin\n{{\n{fields}\n}}\n"
 
 
-def versions_expr(root: Path, targets: tuple[App, ...], pins: Mapping[str, Pin]) -> str:
+def versions_expr(
+    root: Path,
+    targets: tuple[App, ...],
+    pins: Mapping[str, Pin],
+    gui_root: Path,
+) -> str:
     if not targets:
         raise ValueError("versions_expr needs at least one app")
     _unique_names([target["name"] for target in targets])
@@ -400,7 +405,7 @@ def versions_expr(root: Path, targets: tuple[App, ...], pins: Mapping[str, Pin])
     fields = "\n".join(_version_field(root, target) for target in targets)
     return (
         "let\n"
-        f"  gui = import {nix_path(root / 'lib/gui-app.nix')};\n"
+        f"  gui = import {nix_path(gui_root / 'lib/gui-app.nix')};\n"
         f"  inputs = {_inputs_attr(pins, used)};\n"
         f"{_pkgs_by_system()}\n"
         "in\n"
