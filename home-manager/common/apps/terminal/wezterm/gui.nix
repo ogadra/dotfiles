@@ -23,7 +23,15 @@ in
     };
     aarch64-darwin = {
       app = "WezTerm.app";
-      args = [ ];
+      args = [
+        "--config"
+        "front_end=\"WebGpu\""
+        "start"
+        "--always-new-process"
+        "--"
+        "/bin/sleep"
+        "3600"
+      ];
       failPattern = null;
       package = wezterm;
     };
