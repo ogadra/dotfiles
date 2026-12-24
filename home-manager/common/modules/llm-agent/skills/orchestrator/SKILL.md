@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: herdr 上の別 pane で claude などのワーカーレーンを起動し、親として複数のタスクを割り振り、レーンを監視し、代わりに承認し、報告をまとめる。HERDR_ENV=1 必須。
+description: herdr 上の別 pane でワーカーレーンを起動し、親として複数のタスクを割り振り、レーンを監視し、代わりに承認し、報告をまとめる。HERDR_ENV=1 必須。
 user-invocable: true
 disable-model-invocation: true
 ---
@@ -12,7 +12,7 @@ disable-model-invocation: true
 親は入力待ちの状態を保ち、依頼ごとに渡す先だけを決める。調査、実装、確認はすべてレーンに任せる。
 
 - 稼働中のレーンに渡す
-    - そのレーンのセッション名宛てに `SendMessage` で送る
+    - そのレーンのセッションへ送る
 - 新しいレーンを立てて渡す
     - 「3. 作業レーンを立てる」の手順で立てる
 
@@ -33,10 +33,8 @@ disable-model-invocation: true
     - レーンを起動し直す
 - `bash ~/.claude/scripts/orchestrator-close.sh`
     - レーンを閉じる
-- `ListAgents`
-    - 自分のセッション名を調べる
-- `SendMessage`
-    - 作業レーンへ指示を送る
+- 自分のセッション名を調べる
+- 相手のセッションへ指示を送る
 - 指示ファイルの書き込み
     - `/tmp` 配下にWriteツールで書く
 
@@ -76,7 +74,7 @@ disable-model-invocation: true
 
 ## 道具の使い分け
 
-初回の指示は指示ファイルに書き、そのパスを `orchestrator-lane.sh` に渡してagentの起動引数に載せる。それ以外のメッセージは向きを問わずClaude Codeの `SendMessage` で送る。
+初回の指示は指示ファイルに書き、そのパスを `orchestrator-lane.sh` に渡す。それ以外のメッセージは向きを問わず相手のセッションへ送る。
 
 宛先は相手のセッション名にする。
 
@@ -102,9 +100,9 @@ herdrは次の操作に使う。
 
 ### 1. 親のセッション名を控える
 
-`ListAgents` を呼び、出力先頭の `This session is <名> [<ref>]` の `<名>` を控える。
+自分のセッション名を調べ、控える。
 
-控えた名前はレーンへ渡す報告の決まりの `<親のセッション名>` に一字違わず書き込む。セッションを再開したときは `ListAgents` で名前を確かめ直し、変わっていたら稼働中の全レーンへ新しい名前を `SendMessage` で伝える。
+控えた名前はレーンへ渡す報告の決まりの `<親のセッション名>` に一字違わず書き込む。セッションを再開したときは名前を確かめ直し、変わっていたら稼働中の全レーンへ新しい名前を送る。
 
 ### 2. タスク一覧を作って承認を取る
 
@@ -140,7 +138,7 @@ herdrは次の操作に使う。
     - ユーザーの依頼に指定が無いときの値
         - レーンの種類の既定値
 
-依存や担当範囲が曖昧なら、`AskUserQuestion` で分け方を聞く。分け方が決まったら、タスクごとの終了条件を含むタスク一覧をユーザーに見せて承認を取る。
+依存や担当範囲が曖昧なら、`@questions@` で分け方を聞く。分け方が決まったら、タスクごとの終了条件を含むタスク一覧をユーザーに見せて承認を取る。
 
 この承認で裏取りで一致したあとのpushとPR作成も承認されたものとして扱う。
 
@@ -167,7 +165,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
         - 承認
         - レーンを閉じるとき
 
-スクリプトが `herdr agent start` の失敗で終わった場合は次の順に進める。
+スクリプトが失敗した場合は次の順に進める。
 
 1. `herdr agent get <pane>` でagentが起動したかを確かめる
 2. 起動していた場合
@@ -204,7 +202,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 
 ### 5. レーンのセッション名を控える
 
-作業レーンと調査レーンは最初の報告に `ListAgents` で調べた自分のセッション名を書く。作業レーンはブランチ名とworktreeの絶対パスも書く。親はこれらをレーンごとに控え、以後の指示をその名前宛ての `SendMessage` で送る。
+作業レーンと調査レーンは最初の報告に自分のセッション名を書く。作業レーンはブランチ名とworktreeの絶対パスも書く。親はこれらをレーンごとに控え、以後の指示をそのセッションへ送る。
 
 最初の報告にセッション名が無いレーンがあれば、親は「レーンを起動し直す」の手順でそのレーンを起動し直す。
 
@@ -212,7 +210,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 
 レーンごとにバックグラウンドBashで `herdr agent wait <pane>` を実行して待つ。イベントを処理したらwaitを実行し直し、直後に `herdr agent get <pane>` で今の状態を確かめる。
 
-`<cross-session-message from="...">` で囲まれた `[orchestrator:report ...]` 形式の報告が作業レーンから届いたら、裏取りレーンを「4. 裏取りレーンを立てる」の手順で立てる。次の行動は `[orchestrator:verify ...]` の結果を受けてから決める。
+`[orchestrator:report ...]` 形式の報告が作業レーンから届いたら、裏取りレーンを「4. 裏取りレーンを立てる」の手順で立てる。次の行動は `[orchestrator:verify ...]` の結果を受けてから決める。
 
 裏取りレーンの指示文には次の内容を書く。
 
@@ -229,9 +227,7 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 2. 親がその報告を確かめる裏取りレーンを立てる
 3. 裏取りの結果で次の指示を決める
     - 一致し、`/review` の指摘がある場合
-        - 指摘を `AskUserQuestion` で中継し、直す指摘をユーザーに選んでもらう
-            - `multiSelect`
-                - `true`
+        - 指摘を `@questions@` で中継し、直す指摘をユーザーに選んでもらう。複数の指摘を選んでよい
             - 1問に入れる指摘
                 - 4件まで
             - 問いの数
@@ -269,9 +265,9 @@ bash ~/.claude/scripts/orchestrator-lane.sh <task_id> <対象リポジトリの�
 
 - 次の作業
     - 提案しない
-    - 進めるかを `AskUserQuestion` で聞かない
+    - 進めるかを `@questions@` で聞かない
 - ユーザーが決めることがある場合
-    - まとめを書いた同じ返答の中で `AskUserQuestion` を呼ぶ
+    - まとめを書いた同じ返答の中で `@questions@` を呼ぶ
     - 1件を1問にする
 - 決めることが無い場合
     - まとめだけで返答を終える
@@ -287,10 +283,10 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
         - 承認キーを送る
     - 親がpushを指示する前
         1. `herdr agent send-keys <pane> esc` でダイアログを閉じる
-        2. `ready-to-push` で報告して止まるよう `SendMessage` で送る
+        2. `ready-to-push` で報告して止まるよう送る
 - 自由記述の判断が要る場合
     1. `herdr agent send-keys <pane> esc` でダイアログを閉じる
-    2. 本文をレーンのセッション名宛てに `SendMessage` で送る
+    2. 本文をレーンのセッションへ送る
         - ユーザーが判断した場合
             - ユーザーの文をそのまま送る
 
@@ -316,15 +312,15 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
     - 指示文やissueに判断の材料がある場合
         - 親が選ぶ
     - 材料が無い場合
-        - `AskUserQuestion` でユーザーに選んでもらう
-- `AskUserQuestion` でユーザーに聞く確認
+        - `@questions@` でユーザーに選んでもらう
+- `@questions@` でユーザーに聞く確認
     - スコープ拡大
     - 前提との食い違い
     - 未承認の外部影響
 
 ### 8. 軌道修正と追加指示
 
-次のものはそのタスクのレーンのセッション名宛てに `SendMessage` で送る。
+次のものはそのタスクのレーンのセッションへ送る。
 
 - 修正指示
 - そのタスクについての追加調査
@@ -334,7 +330,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 ### 9. マージする
 
 1. ユーザーがマージを指示する
-2. 親がそのタスクの作業レーンへマージの指示を `SendMessage` で送る
+2. 親がそのタスクの作業レーンへマージの指示を送る
 3. 作業レーンがマージし、`merged` で報告する
 
 ### 10. レーンを閉じる
@@ -343,13 +339,13 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 
 作業レーンは次の順に閉じる。
 
-1. 作業レーンに後片付けを `SendMessage` で指示する
+1. 作業レーンに後片付けを指示する
     - 指示文の雛形にある後片付けの手順に従わせる
 2. 作業レーンから `cleaned` の報告を受ける
 3. 後片付けの結果を確かめる裏取りレーンを立てる
 4. 「レーンを閉じる手順」でレーンを閉じる
 
-終了条件を満たす前にユーザーかワーカーがタブを閉じたら、`AskUserQuestion` で次の2択を聞く。
+終了条件を満たす前にユーザーかワーカーがタブを閉じたら、`@questions@` で次の2択を聞く。
 
 - レーンを起動し直す
     - 「レーンを起動し直す」の手順に従う
@@ -370,7 +366,7 @@ waitが返ったら `herdr agent read <pane> --source recent-unwrapped --lines 1
 bash ~/.claude/scripts/orchestrator-close.sh <pane_id>
 ```
 
-実行すると、レーンのタブが閉じ、そのレーンは `claude -r` の候補に出なくなる。「レーンを起動し直す」の手順で起動し直したレーンは、閉じる前の続きから動く。
+実行すると、レーンのタブが閉じる。起動し直したレーンは、新しいセッションで同じ指示ファイルを受け取る。
 
 ## ワーカーへ渡す指示文の雛形
 
@@ -389,10 +385,9 @@ task_id: <task_id>
 作業レーンの決まり:
 - 最初に、<対象リポジトリの絶対パス>/.claude/worktrees/<task_id> に作業用ブランチのworktreeを作り、その中で作業する
   - .claude/worktrees/ がignore対象でなければ、.git/info/exclude に追記してから作る
-- 次に ListAgents で自分のセッション名を調べ、SendMessage ツールで to に "<親のセッション名>"、message に "[orchestrator:report <task_id>] started: session=<自分のセッション名> branch=<ブランチ名> worktree=<worktreeの絶対パス>" を渡して親へ報告する
-- 以後、親からの指示は SendMessage で届く
-- 完了・ブロック・承認が要る判断に出くわしたら、止まる直前に
-  SendMessageツールで to に "<親のセッション名>"、message に "[orchestrator:report <task_id>] <状態>: <要約>" を渡して親へ報告する
+- 次に自分のセッション名を調べ、親のセッションへ "[orchestrator:report <task_id>] started: session=<自分のセッション名> branch=<ブランチ名> worktree=<worktreeの絶対パス>" を送って報告する
+- 以後、親からの指示は自分のセッションに届く
+- 完了・ブロック・承認が要る判断に出くわしたら、止まる直前に親のセッションへ "[orchestrator:report <task_id>] <状態>: <要約>" を送って報告する
 - 一時ファイルは mktemp 等で一意な名前を付けて作り、作業が終わっても残しておく（削除すると確認ダイアログが出て、ワーカーが承認を待って止まるため）
 - コミットしたら push せずに "[orchestrator:report <task_id>] ready-to-push: <コミットの一覧と要約>" で報告して止まる
   - PRもまだ作らない
@@ -425,7 +420,7 @@ task_id: <task_id>
   - gh pr view <PRのURL> --json baseRefName,headRefName,headRefOid,body で、base が分岐元ブランチ、head がブランチ名、headRefOid が指示ファイルに書いてあるハッシュと同じか
   - body が3行以内か
 - リポジトリの状態を読むコマンドだけを使う
-- 結果は SendMessage ツールで to に "<親のセッション名>"、message に "[orchestrator:verify <task_id>] <一致 / 不一致>: <根拠>" を渡して親へ送り、止まる
+- 結果は親のセッションへ "[orchestrator:verify <task_id>] <一致 / 不一致>: <根拠>" を送って止まる
 ```
 
 ## 報告の届かないレーンと入力中に届いた報告
@@ -434,7 +429,7 @@ task_id: <task_id>
     1. `herdr agent get <pane>` でagentが動いているかを確かめる
     2. 不在の場合
         - 「レーンを起動し直す」の手順に従う
-- 親が `AskUserQuestion` などで入力中にレーンの報告が届いた場合
+- 親が `@questions@` などで入力中にレーンの報告が届いた場合
     - 入力が終わってから報告を処理する
 
 ## PRを作らないタスク
@@ -450,11 +445,11 @@ task_id: <task_id>
         - コミットせずに作業を終えたら "[orchestrator:report <task_id>] done: <要約>" で報告して止まる
 - pushの指示を送る条件
     - 裏取りで一致した
-    - ユーザーが `AskUserQuestion` でpushを承認した
+    - ユーザーが `@questions@` でpushを承認した
 - 終了条件の既定値
     - 次のどれかを満たした
         - `pushed` の報告を裏取りレーンが確かめた
-        - ユーザーが `AskUserQuestion` でpushを断った
+        - ユーザーが `@questions@` でpushを断った
         - `done` の報告をユーザーへ中継した
 - 閉じる手順
     - 「レーンを閉じる手順」でレーンを閉じる
@@ -481,9 +476,9 @@ task_id: <task_id>
         - 後片付けの行の下にある手順
     - 次の2行を足す
         - 調べ終えたら "[orchestrator:report <task_id>] done: <結果の要約と成果物のファイルの絶対パス>" で報告して止まる
-        - 報告の前にAskUserQuestionでユーザーへ質問しない。判断が要る点はdoneの報告に書いて親へ返す
+        - 報告の前に `@questions@` でユーザーへ質問しない。判断が要る点はdoneの報告に書いて親へ返す
 - 終了条件を満たしたときの閉じる手順
     1. `done` の報告の中身をユーザーへ書く
         - 判断が要る点が書かれている場合
-            - 同じ返答の中で `AskUserQuestion` を呼ぶ
+            - 同じ返答の中で `@questions@` を呼ぶ
     2. 「レーンを閉じる手順」でレーンを閉じる

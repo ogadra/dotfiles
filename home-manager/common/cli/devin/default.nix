@@ -31,7 +31,11 @@ let
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
-  # Reading ~/.claude would add Claude Code's question rules beside Devin's, so the rules come from ~/.config/devin and the skills from ~/.agents/skills
+  # Reading ~/.claude would add Claude Code's question rules beside Devin's, and Devin prefers ~/.config/devin/skills over ~/.agents/skills for the same skill.
+  questionSkills = import (shared + "/skill-questions.nix") {
+    inherit pkgs lib isucon;
+    questions = ./questions.md;
+  };
   mergedConfig = (pkgs.formats.json { }).generate "devin-config-fragment.json" {
     hooks = hooksConfig.hooks;
     permissions = import ./permissions.nix { inherit isucon; };
@@ -52,6 +56,9 @@ in
       questions = ./questions.md;
     };
   }
+  // lib.mapAttrs' (
+    path: source: lib.nameValuePair ".config/devin/skills/${path}" { inherit source; }
+  ) questionSkills
   // lib.optionalAttrs (!isucon) {
     ".config/devin/RTK.md".source = ../rtk/RTK.md;
   }
