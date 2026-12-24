@@ -8,8 +8,15 @@ in
     x86_64-linux = {
       bin = "wezterm";
       args = [
+        "--config"
+        "enable_wayland=false"
+        "--config"
+        "front_end=\"Software\""
         "start"
         "--always-new-process"
+        "--"
+        "/bin/sleep"
+        "3600"
       ];
       failPattern = null;
       package = wezterm;
