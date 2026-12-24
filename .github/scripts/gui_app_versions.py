@@ -152,11 +152,36 @@ def run_command() -> None:
         shutil.rmtree(work)
 
 
+def isolate_fontconfig(home: Path, source: Path) -> str:
+    if not source.is_dir():
+        raise RuntimeError(f"missing {source}")
+    fonts = home / "fonts"
+    shutil.copytree(source, fonts)
+    cache = home / ".cache" / "fontconfig"
+    cache.mkdir(parents=True)
+    conf = home / "fonts.conf"
+    conf.write_text(
+        "<?xml version='1.0'?>\n"
+        "<fontconfig>\n"
+        f"  <dir>{fonts}</dir>\n"
+        f"  <cachedir>{cache}</cachedir>\n"
+        "</fontconfig>\n",
+        encoding="utf-8",
+    )
+    return str(conf)
+
+
 def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
     if job["system"] == LINUX:
         if job["bin"] is None:
             raise RuntimeError(f"{job['name']} has no bin")
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+        env["XDG_SESSION_TYPE"] = "x11"
+        env["GDK_BACKEND"] = "x11"
+        env["ELECTRON_OZONE_PLATFORM_HINT"] = "x11"
+        env["FONTCONFIG_FILE"] = isolate_fontconfig(
+            Path(env["HOME"]), Path("/usr/share/fonts/truetype/liberation")
+        )
         env.pop("WAYLAND_DISPLAY", None)
         out = nix_build(build_expr(job, Path.cwd()))
         binary = Path(out) / "bin" / job["bin"]
