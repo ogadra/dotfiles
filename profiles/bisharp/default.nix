@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../lib/fill.nix;
   # Desktop
   desktopSettings = [
     ../../nixos/settings/desktop/fonts.nix
@@ -55,12 +56,12 @@ in
   networking.hostName = "bisharp";
   nix.settings.cores = 16;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
-    (import ../../lib/coerce-string.nix)
-    [
-      (config.nix.package)
-    ]
-  ) (builtins.readFile ./nix-gc.sh);
+  system.activationScripts.nix-gc.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 
   imports = [
     ./hardware-configuration.nix

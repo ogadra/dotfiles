@@ -7,10 +7,7 @@
 let
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
   asyar = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package { inherit pkgs; };
-  coerce = import ../../../../lib/coerce-string.nix;
-  fill =
-    file: names: values:
-    builtins.replaceStrings names (map coerce values) (builtins.readFile file);
+  fill = import ../../../../lib/fill.nix;
   settings =
     if isLinux then
       "${config.xdg.dataHome}/org.asyar/settings.dat"

@@ -1,5 +1,6 @@
 { config, lib, ... }:
 let
+  fill = import ../../../../lib/fill.nix;
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
   zipUrl = darwin.url;
@@ -22,14 +23,13 @@ in
   };
 
   home.activation.installMos = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./installMos.sh
+      [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ]
       [
         (config.xdg.stateHome)
         (version)
         (zipUrl)
         (zipSha256)
       ]
-    ) (builtins.readFile ./installMos.sh)
   );
 }

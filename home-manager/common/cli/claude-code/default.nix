@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   shared = ../../modules/llm-agent;
   system = pkgs.stdenv.hostPlatform.system;
   claude-code-unwrapped = inputs.llm-agents.packages.${system}.claude-code;
@@ -13,12 +14,12 @@ let
     name = "claude-code-wrapped";
     paths = [ claude-code-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = builtins.replaceStrings [ "@hkProfile@" ] (map
-      (import ../../../../lib/coerce-string.nix)
-      [
-        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-      ]
-    ) (builtins.readFile ./postBuild.sh);
+    postBuild =
+      fill ./postBuild.sh
+        [ "@hkProfile@" ]
+        [
+          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+        ];
   };
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
@@ -54,9 +55,11 @@ in
   # Claude has no setting to disable the workspace trust dialog; accepted trust propagates to subdirectories, so seed it for the home and ghq roots.
   home.activation = lib.mkIf isucon {
     acceptClaudeWorkspaceTrust = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@jq@" ] (map (import ../../../../lib/coerce-string.nix) [
-        (pkgs.jq)
-      ]) (builtins.readFile ./acceptClaudeWorkspaceTrust.sh)
+      fill ./acceptClaudeWorkspaceTrust.sh
+        [ "@jq@" ]
+        [
+          (pkgs.jq)
+        ]
     );
   };
 }

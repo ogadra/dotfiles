@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   shared = ../../modules/llm-agent;
   # Pager 1.0.45 from grok-build 2bdd1d6 (2026-09-29), so emacs-keys.patch can apply.
   grok-unwrapped = pkgs.callPackage ./package.nix { src = inputs.grok-build; };
@@ -14,12 +15,12 @@ let
     paths = [ grok-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     # 1 is truthy: any value other than 0/false/off/no/empty skips the launch-time self-update.
-    postBuild = builtins.replaceStrings [ "@hkProfile@" ] (map
-      (import ../../../../lib/coerce-string.nix)
-      [
-        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-      ]
-    ) (builtins.readFile ./postBuild.sh);
+    postBuild =
+      fill ./postBuild.sh
+        [ "@hkProfile@" ]
+        [
+          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+        ];
   };
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
@@ -34,15 +35,14 @@ let
       agentsMd
     else
       pkgs.runCommand "grok-AGENTS.md" { } (
-        builtins.replaceStrings [ "@python3@" "@splice-rtk@" "@agentsMd@" "@RTK@" ] (map
-          (import ../../../../lib/coerce-string.nix)
+        fill ./agentsMdText.sh
+          [ "@python3@" "@splice-rtk@" "@agentsMd@" "@RTK@" ]
           [
             (pkgs.python3)
             (./scripts/splice-rtk.py)
             (agentsMd)
             (../rtk/RTK.md)
           ]
-        ) (builtins.readFile ./agentsMdText.sh)
       );
   tomlStringList =
     items:

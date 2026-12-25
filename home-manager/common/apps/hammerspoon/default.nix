@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   hammerspoon = (import ./gui.nix).targets.aarch64-darwin.package { inherit pkgs; };
 in
 {
@@ -17,13 +18,12 @@ in
   xdg.configFile."hammerspoon/capslock.lua".source = ./capslock.lua;
 
   home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@stateHome@" "@version@" "@hammerspoon@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./copyHammerspoon.sh
+      [ "@stateHome@" "@version@" "@hammerspoon@" ]
       [
         (config.xdg.stateHome)
         (hammerspoon.version)
         (hammerspoon)
       ]
-    ) (builtins.readFile ./copyHammerspoon.sh)
   );
 }
