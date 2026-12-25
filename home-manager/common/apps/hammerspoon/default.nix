@@ -14,6 +14,7 @@ in
 
   xdg.configFile."hammerspoon/init.lua".source = ./init.lua;
   xdg.configFile."hammerspoon/window.lua".source = ./window.lua;
+  xdg.configFile."hammerspoon/capslock.lua".source = ./capslock.lua;
 
   home.activation.copyHammerspoon = lib.hm.dag.entryAfter [ "writeBoundary" ] (
     builtins.replaceStrings [ "@stateHome@" "@version@" "@hammerspoon@" ] (map
