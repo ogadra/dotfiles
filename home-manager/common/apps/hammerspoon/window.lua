@@ -53,17 +53,18 @@ local function startTap()
   windowManagementTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, handleKey):start()
 end
 
--- A tap created before Karabiner's grabber never sees the keyboard it creates.
 startTap()
 
-local grabberPid = ""
+local seconds = 0
 grabberTimer = hs.timer.doEvery(1, function()
-  local out = hs.execute("/usr/bin/pgrep -x Karabiner-Console-User-Server") or ""
-  local pid = out:match("%d+") or ""
-  if pid == "" or pid == grabberPid then
-    return
+  seconds = seconds + 1
+  local enabled = windowManagementTap and windowManagementTap:isEnabled()
+  -- 15 seconds is after login grants Accessibility and Karabiner finishes grabbing.
+  if not enabled or seconds == 8 or seconds == 15 then
+    startTap()
+    enabled = windowManagementTap and windowManagementTap:isEnabled()
   end
-  grabberPid = pid
-  startTap()
-  grabberTimer:stop()
+  if (seconds >= 15 and enabled) or seconds >= 30 then
+    grabberTimer:stop()
+  end
 end)
