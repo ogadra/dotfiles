@@ -50,8 +50,6 @@ let
     ../../nixos/mime-apps
     ../../nixos/screenlocker
     ../../nixos/wl-clipboard
-    ../../nixos/wofi
-    ../../nixos/cliphist
     ../../nixos/xremap
   ];
 

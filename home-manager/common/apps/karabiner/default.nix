@@ -161,6 +161,29 @@ let
             ];
           }
           {
+            description = "Show Asyar clipboard history with Option+Command+V";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "v";
+                  modifiers = {
+                    mandatory = [
+                      "option"
+                      "command"
+                    ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [
+                  {
+                    shell_command = "/usr/bin/open \"asyar://extensions/clipboard-history/show-clipboard\"";
+                  }
+                ];
+              }
+            ];
+          }
+          {
             description = "New Rule for HHKB";
             manipulators = [
               {

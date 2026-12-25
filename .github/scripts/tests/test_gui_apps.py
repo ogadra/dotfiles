@@ -56,7 +56,6 @@ LITERALS = {
     "home-manager/common/apps/hammerspoon/gui.nix",
     "home-manager/common/apps/karabiner/gui.nix",
     "home-manager/common/apps/macskk/gui.nix",
-    "home-manager/common/apps/maccy/gui.nix",
     "home-manager/common/apps/mos/gui.nix",
     "home-manager/common/apps/rancher-desktop/gui.nix",
     "home-manager/common/apps/shottr/gui.nix",

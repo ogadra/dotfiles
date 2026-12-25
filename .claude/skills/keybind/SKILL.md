@@ -60,6 +60,7 @@ description: キーバインドを足す、変える、消す。ユーザーが�
             - wezterm以外のアプリで効く
     - KDE
         - `home-manager/nixos/kwin/shortcuts/`
+            - Asyarのクリップボードは Alt+Meta+V
         - 実機の `~/.config/kglobalshortcutsrc`
             - Nixで管理していないアプリの既定値も入る
                 - 1Passwordの `Ctrl+Shift+Space` など
@@ -70,6 +71,7 @@ description: キーバインドを足す、変える、消す。ユーザーが�
     - Karabiner
         - `home-manager/common/apps/karabiner/default.nix`
             - Emacs風の割り当ては、wezterm以外のアプリで効く
+            - Asyarのクリップボードは Option+Command+V
     - macSKK
         - 上書き
             - `home-manager/common/apps/macskk/keyBindingSets.plist`
@@ -81,8 +83,6 @@ description: キーバインドを足す、変える、消す。ユーザーが�
         - `home-manager/common/apps/alt-tab/default.nix`
     - Hammerspoon
         - `home-manager/common/apps/hammerspoon/default.nix`
-    - Maccy
-        - `home-manager/common/apps/maccy/default.nix`
 
 ### 4. ユーザーに選んでもらう
 
