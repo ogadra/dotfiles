@@ -1,6 +1,23 @@
 ---
 name: keybind
-description: キーバインドを足す、変える、消す。ユーザーが「キーバインドを追加して」「ショートカットを変えたい」「このキーを押しても動かない」と言ったとき、wezterm・herdr・xremap・Karabiner・KDE・macOSのショートカットを変えるとき、またはユーザーが `/keybind` と打ったときに使う。Chooses keybinds that work on every host and keyboard, and fixes them only after the user agrees.
+description: |
+  次のときに使う。
+
+  - キーバインドを消す
+  - ユーザーがこう言った
+      - 「キーバインドを追加して」
+      - 「ショートカットを変えたい」
+      - 「このキーを押しても動かない」
+  - ショートカットを変える
+      - wezterm
+      - herdr
+      - xremap
+      - Karabiner
+      - KDE
+      - macOS
+  - `/keybind` と打った
+
+  どのマシンのどのキーボードでも動くキーバインドを選び、ユーザーが同意してから直す。
 ---
 
 # Keybind
