@@ -41,7 +41,7 @@ agent() {
     if [[ -z $CHISEL_SESSION_DB ]]; then
         # grok -p takes the prompt as the option value; --json-schema prints a wrapper and stdout is the structuredOutput object.
         local -a args
-        local schema grok_ret jq_ret
+        local schema grok_ret jq_ret prompt_file=
         while (($#)); do
             case $1 in
                 --json-schema)
@@ -49,6 +49,18 @@ agent() {
                     args+=("$1" "$2")
                     shift
                     (($#)) && shift
+                    ;;
+                -p | --print | --single)
+                    # -p consumes the next argument, so a flag or no argument means the prompt is stdin and --prompt-file is the single-turn form that can carry it.
+                    if [[ -z ${2-} || ${2-} == -* ]]; then
+                        prompt_file=$(mktemp)
+                        cat >"$prompt_file"
+                        args+=(--prompt-file "$prompt_file")
+                        shift
+                    else
+                        args+=("$1")
+                        shift
+                    fi
                     ;;
                 *)
                     args+=("$1")
@@ -60,15 +72,18 @@ agent() {
         if [[ -n $schema ]]; then
             env -u GROK_AGENT grok "${args[@]}" | command jq -e '.structuredOutput'
             grok_ret=${pipestatus[1]} jq_ret=${pipestatus[2]}
+            [[ -n $prompt_file ]] && command rm -f -- "$prompt_file"
             [[ $grok_ret -eq 0 ]] || return $grok_ret
             return $jq_ret
         fi
         env -u GROK_AGENT grok "${args[@]}"
-        return
+        grok_ret=$?
+        [[ -n $prompt_file ]] && command rm -f -- "$prompt_file"
+        return $grok_ret
     fi
     # `devin -p` has no --json-schema flag, so the schema is folded into the -p prompt
     local -a args
-    local schema
+    local schema prompt_file=
     while (($#)); do
         case $1 in
             --json-schema)
@@ -76,13 +91,27 @@ agent() {
                 shift
                 (($#)) && shift
                 ;;
+            -p | --print)
+                # -p's prompt argument is optional, so a flag or no argument means the prompt is stdin and --prompt-file carries it.
+                if [[ -z ${2-} || ${2-} == -* ]]; then
+                    prompt_file=$(mktemp)
+                    cat >"$prompt_file"
+                    args+=(-p --prompt-file "$prompt_file")
+                    shift
+                else
+                    args+=("$1")
+                    shift
+                fi
+                ;;
             *)
                 args+=("$1")
                 shift
                 ;;
         esac
     done
-    if [[ -n $schema ]]; then
+    if [[ -n $prompt_file && -n $schema ]]; then
+        printf '\n\nReply with only a JSON object conforming to this JSON Schema, without markdown fences:\n%s\n' "$schema" >>"$prompt_file"
+    elif [[ -n $schema ]]; then
         local i
         for ((i = 1; i < $#args; i++)); do
             # The prompt is the first non-flag argument after -p/--print; without one the schema is dropped
@@ -94,6 +123,7 @@ agent() {
     fi
     command devin "${args[@]}"
     local ret=$?
+    [[ -n $prompt_file ]] && command rm -f -- "$prompt_file"
     # `devin -p` has no flag to skip session recording, so mark the sessions hidden afterwards to keep them out of `devin -r`.
     if ((${args[(Ie)-p]} || ${args[(Ie)--print]})); then
         (

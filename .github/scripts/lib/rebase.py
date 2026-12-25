@@ -5,8 +5,10 @@ from typing import Any
 
 from .commands import capture, capture_text, exit_code, try_run
 from .errors import CommandError, ConflictError, LockRegressionError, RebaseStalledError
+from .pins import older
 
 HUNK = re.compile(r"<<<<<<< [^\n]*\n(.*?)\n=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
+EXACT_PIN = re.compile(r"([A-Za-z0-9_.-]+)==(\d+(?:\.\d+)+)")
 MERGE_TREE = ("git", "merge-tree", "--write-tree", "origin/main")
 
 
@@ -22,12 +24,29 @@ def version(side: str) -> tuple[int, ...] | None:
     return tuple(int(part) for part in found[-1].split(".")) if found else None
 
 
+def exact_pins_in(side: str) -> dict[str, tuple[int, ...]]:
+    return {
+        name: tuple(int(part) for part in raw.split(".")) for name, raw in EXACT_PIN.findall(side)
+    }
+
+
 def keep_newer_version(path: str) -> None:
     def keep_newer(match: re.Match[str]) -> str:
         ours, theirs = match.group(1), match.group(2)
         ours_version, theirs_version = version(ours), version(theirs)
         if ours_version is None or theirs_version is None:
-            raise ConflictError(path)
+            raise ConflictError(path, "conflict hunk carries no version to compare")
+        chosen, other = (theirs, ours) if theirs_version >= ours_version else (ours, theirs)
+        chosen_pins = exact_pins_in(chosen)
+        regressed = sorted(
+            name
+            for name, pinned in exact_pins_in(other).items()
+            if name in chosen_pins and older(chosen_pins[name], pinned)
+        )
+        if regressed:
+            names = ", ".join(regressed)
+            reason = f"keeping the newer side would move these pins backwards: {names}"
+            raise ConflictError(path, reason)
         return theirs if theirs_version >= ours_version else ours + "\n"
 
     file = Path(path)

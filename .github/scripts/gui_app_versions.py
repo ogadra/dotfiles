@@ -132,13 +132,17 @@ def compare_command() -> None:
     github_output("matrix", json.dumps([job_json(job) for job in launches], separators=(",", ":")))
 
 
+def _app_tempdir(prefix: str) -> Path:
+    return Path(tempfile.mkdtemp(prefix=prefix, dir="/tmp"))
+
+
 def run_command() -> None:
     job = job_from_env()
     seconds = required_seconds()
-    home = Path(tempfile.mkdtemp(prefix="app-start-home-"))
-    runtime = Path(tempfile.mkdtemp(prefix="app-start-runtime-"))
+    home = _app_tempdir("app-start-home-")
+    runtime = _app_tempdir("app-start-runtime-")
     runtime.chmod(0o700)
-    work = Path(tempfile.mkdtemp(prefix="app-start-work-"))
+    work = _app_tempdir("app-start-work-")
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["XDG_RUNTIME_DIR"] = str(runtime)
@@ -152,12 +156,107 @@ def run_command() -> None:
         shutil.rmtree(work)
 
 
+_GLIBC_SONAMES = {
+    "libc.so.6",
+    "libm.so.6",
+    "libgcc_s.so.1",
+    "libdl.so.2",
+    "libpthread.so.0",
+    "librt.so.1",
+    "ld-linux-x86-64.so.2",
+}
+
+
+def _needed_sonames(path: Path) -> list[str]:
+    result = subprocess.run(
+        ["readelf", "-d", str(path)],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    names: list[str] = []
+    for line in result.stdout.splitlines():
+        if "(NEEDED)" not in line:
+            continue
+        start = line.find("[")
+        end = line.rfind("]")
+        names.append(line[start + 1 : end])
+    return names
+
+
+def stage_mesa_vendor(work: Path, source: Path) -> Path:
+    egl = (source / "libEGL_mesa.so.0").resolve()
+    if not egl.is_file():
+        raise RuntimeError(f"missing {source / 'libEGL_mesa.so.0'}")
+    dest = work / "mesa-libs"
+    dest.mkdir()
+    pending = [("libEGL_mesa.so.0", egl)]
+    copied: list[Path] = []
+    seen: set[str] = set()
+    while pending:
+        soname, current = pending.pop()
+        if soname in seen:
+            continue
+        seen.add(soname)
+        target = dest / soname
+        shutil.copy2(current, target)
+        copied.append(target)
+        for needed in _needed_sonames(current):
+            if needed in _GLIBC_SONAMES or needed in seen:
+                continue
+            library = (source / needed).resolve()
+            if not library.is_file():
+                raise RuntimeError(f"missing {source / needed}")
+            pending.append((needed, library))
+    rpath = f"{dest}:{source}"
+    for library in copied:
+        subprocess.run(["patchelf", "--set-rpath", rpath, str(library)], check=True)
+    vendor = work / "egl-vendor.json"
+    vendor.write_text(
+        '{"file_format_version":"1.0.0","ICD":'
+        f'{{"library_path":"{dest / "libEGL_mesa.so.0"}"}}}}\n',
+        encoding="utf-8",
+    )
+    return vendor
+
+
+def isolate_fontconfig(home: Path, source: Path) -> str:
+    if not source.is_dir():
+        raise RuntimeError(f"missing {source}")
+    fonts = home / "fonts"
+    shutil.copytree(source, fonts)
+    cache = home / ".cache" / "fontconfig"
+    cache.mkdir(parents=True)
+    conf = home / "fonts.conf"
+    conf.write_text(
+        "<?xml version='1.0'?>\n"
+        "<fontconfig>\n"
+        f"  <dir>{fonts}</dir>\n"
+        f"  <cachedir>{cache}</cachedir>\n"
+        "</fontconfig>\n",
+        encoding="utf-8",
+    )
+    return str(conf)
+
+
 def launch_command(job: Job, work: Path, env: dict[str, str]) -> list[str]:
     if job["system"] == LINUX:
         if job["bin"] is None:
             raise RuntimeError(f"{job['name']} has no bin")
         env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+        env["XDG_SESSION_TYPE"] = "x11"
+        env["GDK_BACKEND"] = "x11"
+        env["ELECTRON_OZONE_PLATFORM_HINT"] = "x11"
+        env["FONTCONFIG_FILE"] = isolate_fontconfig(
+            Path(env["HOME"]), Path("/usr/share/fonts/truetype/liberation")
+        )
         env.pop("WAYLAND_DISPLAY", None)
+        if job["name"] == "wezterm":
+            env["WEZTERM_LOG"] = "debug"
+            env["GALLIUM_DRIVER"] = "llvmpipe"
+            env["LIBGL_DRIVERS_PATH"] = "/usr/lib/x86_64-linux-gnu/dri"
+            vendor = stage_mesa_vendor(work, Path("/usr/lib/x86_64-linux-gnu"))
+            env["__EGL_VENDOR_LIBRARY_FILENAMES"] = str(vendor)
         out = nix_build(build_expr(job, Path.cwd()))
         binary = Path(out) / "bin" / job["bin"]
         if not binary.is_file():
@@ -226,7 +325,7 @@ def eval_versions(
 def eval_tree(root: Path, targets: list[App], pins: dict[str, Pin]) -> dict[str, str]:
     if not targets:
         return {}
-    parsed = nix_json(versions_expr(root, tuple(targets), pins))
+    parsed = nix_json(versions_expr(root, tuple(targets), pins, Path.cwd()))
     if set(parsed) != {target["name"] for target in targets}:
         raise RuntimeError(f"version keys disagree: {sorted(parsed)}")
     versions: dict[str, str] = {}
