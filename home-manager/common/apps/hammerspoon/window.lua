@@ -30,8 +30,7 @@ local shiftActions = {
   end),
 }
 
--- Carbon hotkeys miss the keyboard Karabiner creates after Hammerspoon launches.
-windowManagementTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, function(event)
+local function handleKey(event)
   if event:getProperty(hs.eventtap.event.properties.keyboardEventAutorepeat) == 1 then
     return false
   end
@@ -45,4 +44,26 @@ windowManagementTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, funct
   end
   action()
   return true
-end):start()
+end
+
+local function startTap()
+  if windowManagementTap then
+    windowManagementTap:stop()
+  end
+  windowManagementTap = hs.eventtap.new({ hs.eventtap.event.types.keyDown }, handleKey):start()
+end
+
+-- A tap created before Karabiner's grabber never sees the keyboard it creates.
+startTap()
+
+local grabberPid = ""
+grabberTimer = hs.timer.doEvery(1, function()
+  local out = hs.execute("/usr/bin/pgrep -x Karabiner-Console-User-Server") or ""
+  local pid = out:match("%d+") or ""
+  if pid == "" or pid == grabberPid then
+    return
+  end
+  grabberPid = pid
+  startTap()
+  grabberTimer:stop()
+end)
