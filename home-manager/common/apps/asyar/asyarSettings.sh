@@ -9,6 +9,6 @@ if [ -f "$settings" ] && [ "$(@jq@ -cS "$filter" "$settings")" != "$(@jq@ -cS . 
   @jq@ "$filter" "$settings" > "$tmp"
   mv "$tmp" "$settings"
   if [ "$running" = 1 ]; then
-@relaunch@
+    @relaunch@
   fi
 fi

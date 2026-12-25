@@ -27,9 +27,9 @@ let
   pkill = if isLinux then lib.getExe' pkgs.procps "pkill" else "/usr/bin/pkill";
   relaunch =
     if isLinux then
-      "    ${lib.getExe' pkgs.util-linux "setsid"} ${lib.getExe asyar} >/dev/null 2>&1 < /dev/null &"
+      "${lib.getExe' pkgs.util-linux "setsid"} ${lib.getExe asyar} >/dev/null 2>&1 < /dev/null &"
     else
-      builtins.readFile ./openAsyar.sh;
+      lib.getExe (pkgs.writeShellScript "open-asyar" (builtins.readFile ./openAsyar.sh));
 in
 {
   home.packages = lib.mkIf isLinux [ asyar ];
