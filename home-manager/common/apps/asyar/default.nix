@@ -7,16 +7,27 @@
 let
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
   asyar = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package { inherit pkgs; };
+  coerce = import ../../../../lib/coerce-string.nix;
+  fill =
+    file: names: values:
+    builtins.replaceStrings names (map coerce values) (builtins.readFile file);
   settings =
     if isLinux then
       "${config.xdg.dataHome}/org.asyar/settings.dat"
     else
       "${config.home.homeDirectory}/Library/Application Support/org.asyar/settings.dat";
-  filter =
-    if isLinux then
+  filter = lib.concatStringsSep " | " (
+    lib.optionals (!isLinux) [
+      ''.settings.shortcut = { modifier: "Super", key: "Space" }''
+    ]
+    ++ [
       ".settings.general.startAtLogin = true"
-    else
-      ''.settings.shortcut = { modifier: "Super", key: "Space" } | .settings.general.startAtLogin = true'';
+      ".settings.clipboardHistory.retentionMs = (90 * 24 * 60 * 60 * 1000)"
+      ''.settings.extensions.enabled["clipboard-history"] = true''
+    ]
+  );
+  pgrep = if isLinux then lib.getExe' pkgs.procps "pgrep" else "/usr/bin/pgrep";
+  pkill = if isLinux then lib.getExe' pkgs.procps "pkill" else "/usr/bin/pkill";
 in
 {
   home.packages = lib.mkIf isLinux [ asyar ];
@@ -31,21 +42,20 @@ in
 
   home.activation.copyAsyar = lib.mkIf (!isLinux) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@stateHome@" "@version@" "@asyar@" ] (map
-        (import ../../../../lib/coerce-string.nix)
+      fill ./copyAsyar.sh
+        [ "@stateHome@" "@version@" "@asyar@" ]
         [
           (config.xdg.stateHome)
           (asyar.version)
           (asyar)
         ]
-      ) (builtins.readFile ./copyAsyar.sh)
     )
   );
 
   home.activation.asyarSettings =
     lib.hm.dag.entryAfter (if isLinux then [ "writeBoundary" ] else [ "copyAsyar" ])
       (
-        builtins.replaceStrings
+        fill ./asyarSettings.sh
           [
             "@jq@"
             "@settings@"
@@ -55,12 +65,12 @@ in
             "@darwin@"
             "@linuxRelaunch@"
           ]
-          (map (import ../../../../lib/coerce-string.nix) [
+          [
             (lib.getExe pkgs.jq)
             (settings)
             (filter)
-            (if isLinux then lib.getExe' pkgs.procps "pgrep" else "/usr/bin/pgrep")
-            (if isLinux then lib.getExe' pkgs.procps "pkill" else "/usr/bin/pkill")
+            (pgrep)
+            (pkill)
             (if isLinux then "0" else "1")
             (
               if isLinux then
@@ -68,7 +78,6 @@ in
               else
                 "echo \"asyarSettings: linux relaunch on darwin\" >&2; exit 1"
             )
-          ])
-          (builtins.readFile ./asyarSettings.sh)
+          ]
       );
 }

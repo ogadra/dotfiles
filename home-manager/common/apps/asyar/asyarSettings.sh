@@ -1,5 +1,8 @@
 settings="@settings@"
-filter='@filter@ | .settings.clipboardHistory.retentionMs = (90 * 24 * 60 * 60 * 1000) | .settings.extensions.enabled["clipboard-history"] = true'
+filter='@filter@'
+open_asyar() {
+  /usr/bin/env -i /usr/bin/open -a /Applications/asyar.app
+}
 if [ -f "$settings" ] && [ "$(@jq@ -cS "$filter" "$settings")" != "$(@jq@ -cS . "$settings")" ]; then
   running=0
   @pgrep@ -x asyar >/dev/null && running=1
@@ -12,14 +15,14 @@ if [ -f "$settings" ] && [ "$(@jq@ -cS "$filter" "$settings")" != "$(@jq@ -cS . 
     if [ "@darwin@" = 1 ]; then
       _i=0
       while [ "$_i" -lt 20 ]; do
-        if /usr/bin/env -i /usr/bin/open -a /Applications/asyar.app 2>/dev/null; then
+        if open_asyar 2>/dev/null; then
           break
         fi
         _i=$((_i + 1))
         sleep 0.25
       done
       if [ "$_i" -eq 20 ]; then
-        /usr/bin/env -i /usr/bin/open -a /Applications/asyar.app
+        open_asyar
       fi
     else
       @linuxRelaunch@
