@@ -1,9 +1,11 @@
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
-from lib.errors import LockRegressionError
-from lib.rebase import check_lock
+from lib.errors import ConflictError, LockRegressionError
+from lib.rebase import check_lock, keep_newer_version
 
 
 def node(stamp: int, **inputs: str) -> dict[str, Any]:
@@ -49,6 +51,36 @@ class CheckLockTest(unittest.TestCase):
         with self.assertRaises(LockRegressionError) as raised:
             check_lock(MAIN, branch)
         self.assertEqual(raised.exception.inputs, ["nixpkgs"])
+
+
+class KeepNewerVersionTest(unittest.TestCase):
+    def resolve(self, text: str) -> str:
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "file"
+            path.write_text(text, encoding="utf-8")
+            keep_newer_version(str(path))
+            return path.read_text(encoding="utf-8")
+
+    def test_keeps_the_side_whose_version_is_newer(self) -> None:
+        text = '<<<<<<< HEAD\nversion = "1.2.3";\n=======\nversion = "1.2.4";\n>>>>>>> branch\n'
+        self.assertEqual(self.resolve(text), 'version = "1.2.4";\n')
+
+    def test_rejects_a_newer_side_that_lowers_another_exact_pin(self) -> None:
+        text = (
+            "<<<<<<< HEAD\n"
+            'dev = ["mypy==2.5.0", "ruff==0.17.7"]\n'
+            "=======\n"
+            'dev = ["mypy==2.4.1", "ruff==0.17.8"]\n'
+            ">>>>>>> branch\n"
+        )
+        with self.assertRaises(ConflictError) as raised:
+            self.resolve(text)
+        self.assertIn("mypy", str(raised.exception))
+
+    def test_rejects_a_hunk_with_no_version(self) -> None:
+        text = '<<<<<<< HEAD\nname = "dotfiles"\n=======\nname = "scripts"\n>>>>>>> branch\n'
+        with self.assertRaises(ConflictError):
+            self.resolve(text)
 
 
 if __name__ == "__main__":

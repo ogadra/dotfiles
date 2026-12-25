@@ -29,6 +29,8 @@ def is_ready(pull_request: dict[str, Any]) -> bool:
     # An update already on main beats anything a check could say about it.
     if pull_request["state"] == "MERGED":
         return True
+    if not is_thawed(pull_request):
+        return False
     checks: list[dict[str, Any]] = pull_request["statusCheckRollup"]
     return (
         not pull_request["isDraft"]

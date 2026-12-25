@@ -28,15 +28,16 @@ pane_id=$(printf '%s' "$created" | jq -r '.result.root_pane.pane_id')
 jq -cn --arg session_id "$session_id" --arg workspace_id "$workspace_id" --arg pane_id "$pane_id" \
   '{session_id: $session_id, workspace_id: $workspace_id, pane_id: $pane_id}'
 
-history="$HOME/.claude/projects/${repo//[^[:alnum:]]/-}/$session_id.jsonl"
 archive="$HOME/.claude/orchestrator-lanes"
 mkdir -p "$archive/sessions"
-[ ! -f "$archive/$session_id.jsonl" ] || mv "$archive/$session_id.jsonl" "$history"
-terminal_id=$(herdr pane get "$pane_id" | jq -r '.result.pane.terminal_id')
-printf '%s\t%s\t%s\n' "$pane_id" "$terminal_id" "$history" >"$archive/sessions/$session_id"
-
-if [ -f "$history" ]; then
-  herdr agent start "$label" --kind claude --pane "$pane_id" -- --resume "$session_id" >/dev/null
-else
-  herdr agent start "$label" --kind claude --pane "$pane_id" -- --session-id "$session_id" -n "orch-$label" "親レーン($parent_pane)からの指示です。$instruction を読んで従ってください" >/dev/null
+parent_kind=$(herdr agent get "$parent_pane" | jq -r '.result.agent.agent // empty')
+if [ -z "$parent_kind" ]; then
+  printf '親ペインのagentが分からない\n' >&2
+  exit 1
 fi
+terminal_id=$(herdr pane get "$pane_id" | jq -r '.result.pane.terminal_id')
+printf '%s\t%s\t%s\n' "$pane_id" "$terminal_id" "" >"$archive/sessions/$session_id"
+
+prompt="親レーン($parent_pane)からの指示です。$instruction を読んで従ってください"
+herdr agent start "$label" --kind "$parent_kind" --pane "$pane_id" >/dev/null
+herdr agent prompt "$pane_id" "$prompt" >/dev/null

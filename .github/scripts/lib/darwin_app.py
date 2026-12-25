@@ -48,6 +48,7 @@ def stage_bundle(source: Path, dest_root: Path) -> Path:
     dest_root.mkdir()
     dest = dest_root / source.name
     shutil.copytree(source, dest, symlinks=True)
+    _run(["chmod", "-R", "u+w", str(dest)])
     _run(["xattr", "-dr", "com.apple.quarantine", str(dest)])
     return dest
 

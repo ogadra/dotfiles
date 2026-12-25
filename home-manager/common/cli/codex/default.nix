@@ -86,6 +86,11 @@ let
       codex-unwrapped
     ];
   };
+  # Devin also scans ~/.codex/skills, and a second copy there splits the skill name, so this copy stays in ~/.agents/skills.
+  questionSkills = import (shared + "/skill-questions.nix") {
+    inherit pkgs lib isucon;
+    questions = ./questions.md;
+  };
 in
 {
   imports = [ (shared + "/agents-skills.nix") ];
@@ -105,7 +110,10 @@ in
       inherit pkgs isucon;
       questions = ./questions.md;
     };
-  };
+  }
+  // lib.mapAttrs' (
+    path: source: lib.nameValuePair ".agents/skills/${path}" { inherit source; }
+  ) questionSkills;
 
   home.activation = {
     writeCodexConfig = lib.hm.dag.entryAfter [ "linkGeneration" ] (
