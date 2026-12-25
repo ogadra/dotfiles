@@ -30,6 +30,7 @@ from lib.gui_apps import (
     make_spec,
     make_target,
     metadata_expr,
+    nix_path,
     parse_pin,
     parse_spec,
     pins_differ,
@@ -294,7 +295,7 @@ class ExprTest(unittest.TestCase):
 
     def test_versions_expr_fetches_only_the_locks_a_target_uses(self) -> None:
         targets = display_targets(discord_spec())
-        expr = versions_expr(ROOT, targets, both_pins(REV_B, NAR_SLASH))
+        expr = versions_expr(ROOT, targets, both_pins(REV_B, NAR_SLASH), ROOT)
         self.assertIn(quote(NAR_SLASH, safe=""), expr)
         self.assertNotIn("+", expr.split("narHash=", 1)[1].split('"', 1)[0])
         self.assertIn("nixpkgs-discord = (builtins.getFlake", expr)
@@ -303,6 +304,13 @@ class ExprTest(unittest.TestCase):
         self.assertIn('pkgsBySystem."x86_64-linux"', expr)
         self.assertIn('pkgsBySystem."aarch64-darwin"', expr)
         self.assertIn("config.allowUnfree = true", expr)
+
+    def test_versions_expr_reads_gui_app_from_the_given_root(self) -> None:
+        targets = display_targets(discord_spec())
+        gui_root = Path("/tmp/gui-root")
+        expr = versions_expr(ROOT, targets, both_pins(REV_B, NAR_SLASH), gui_root)
+        self.assertIn(nix_path(gui_root / "lib/gui-app.nix"), expr)
+        self.assertIn(nix_path(ROOT / DISCORD), expr)
 
     def test_build_expr_imports_the_app_file_and_leaves_unused_locks_lazy(self) -> None:
         job = _job(

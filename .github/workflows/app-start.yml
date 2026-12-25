@@ -64,7 +64,7 @@ jobs:
             sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict
           fi
           sudo apt-get update
-          sudo apt-get install -y xvfb dbus-x11 fonts-liberation
+          sudo apt-get install -y xvfb dbus-x11 fonts-liberation libegl-mesa0 libgl1-mesa-dri patchelf binutils
       - env:
           APP_JOB: ${{ toJSON(matrix) }}
           APP_SECONDS: "45"
