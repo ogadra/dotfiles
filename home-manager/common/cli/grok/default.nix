@@ -58,6 +58,11 @@ let
     allow = tomlStringList permissions.allow;
     deny = tomlStringList permissions.deny;
   };
+  # Grok prefers ~/.grok/skills over ~/.agents/skills and ~/.claude/skills when the skill name matches.
+  questionSkills = import (shared + "/skill-questions.nix") {
+    inherit pkgs lib isucon;
+    questions = ./questions.md;
+  };
 in
 {
   imports = [ (shared + "/agents-skills.nix") ];
@@ -70,5 +75,8 @@ in
     ".grok/AGENTS.md".source = agentsMdText;
     ".grok/hooks/llm-agent.json".text = builtins.toJSON { hooks = hooksConfig.hooks; };
   }
+  // lib.mapAttrs' (
+    path: source: lib.nameValuePair ".grok/skills/${path}" { inherit source; }
+  ) questionSkills
   // hooksConfig.scripts;
 }

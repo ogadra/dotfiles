@@ -49,7 +49,7 @@ def start_app(
             thread.join(timeout=2)
             if matched:
                 raise RuntimeError(f"matched {fail_pattern}: {matched[0].rstrip()}")
-            raise _exit_error(code, captured)
+            raise RuntimeError(_exit_error(code, captured))
         return "still running"
     finally:
         _terminate(proc)
@@ -58,11 +58,11 @@ def start_app(
             proc.stdout.close()
 
 
-def _exit_error(code: int, captured: list[str]) -> RuntimeError:
+def _exit_error(code: int, captured: list[str]) -> str:
     detail = "".join(captured).strip()
     if detail == "":
-        return RuntimeError(f"exited {code}")
-    return RuntimeError(f"exited {code}: {detail}")
+        return f"exited {code}"
+    return f"exited {code}: {detail}"
 
 
 def _read_output(

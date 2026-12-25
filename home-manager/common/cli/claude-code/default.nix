@@ -24,6 +24,15 @@ let
 
   settingsJson = builtins.toJSON (import ./settings.nix { inherit hooksConfig isucon; });
   skills = import (shared + "/skills.nix") { inherit lib isucon; };
+  # @questions@ becomes this agent's question tool name. The shared skill list leaves these two files out.
+  questionSkills = import (shared + "/skill-questions.nix") {
+    inherit pkgs lib isucon;
+    questions = ./questions.md;
+  };
+  plainSkills = removeAttrs skills [
+    "orchestrator/SKILL.md"
+    "review/SKILL.md"
+  ];
 in
 {
   home.packages = [ claude-code ];
@@ -37,9 +46,9 @@ in
       questions = ./questions.md;
     };
   }
-  // lib.mapAttrs' (
-    path: source: lib.nameValuePair ".claude/skills/${path}" { inherit source; }
-  ) skills
+  // lib.mapAttrs' (path: source: lib.nameValuePair ".claude/skills/${path}" { inherit source; }) (
+    plainSkills // questionSkills
+  )
   // hooksConfig.scripts;
 
   # Claude has no setting to disable the workspace trust dialog; accepted trust propagates to subdirectories, so seed it for the home and ghq roots.
