@@ -29,7 +29,7 @@ let
     if isLinux then
       "${lib.getExe' pkgs.util-linux "setsid"} ${lib.getExe asyar} >/dev/null 2>&1 < /dev/null &"
     else
-      lib.getExe (pkgs.writeShellScript "open-asyar" (builtins.readFile ./openAsyar.sh));
+      lib.getExe' (pkgs.writeShellScript "open-asyar" (builtins.readFile ./openAsyar.sh)) "open-asyar";
 in
 {
   home.packages = lib.mkIf isLinux [ asyar ];
