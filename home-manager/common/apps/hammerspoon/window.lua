@@ -59,7 +59,7 @@ local seconds = 0
 grabberTimer = hs.timer.doEvery(1, function()
   seconds = seconds + 1
   local enabled = windowManagementTap and windowManagementTap:isEnabled()
-  -- 15 seconds is after login grants Accessibility and Karabiner finishes grabbing.
+  -- Accessibility is granted and Karabiner finishes grabbing after this process starts.
   if not enabled or seconds == 8 or seconds == 15 then
     startTap()
     enabled = windowManagementTap and windowManagementTap:isEnabled()
