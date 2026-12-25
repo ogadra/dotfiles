@@ -28,6 +28,11 @@ let
   );
   pgrep = if isLinux then lib.getExe' pkgs.procps "pgrep" else "/usr/bin/pgrep";
   pkill = if isLinux then lib.getExe' pkgs.procps "pkill" else "/usr/bin/pkill";
+  relaunch =
+    if isLinux then
+      "    ${lib.getExe' pkgs.util-linux "setsid"} ${lib.getExe asyar} >/dev/null 2>&1 < /dev/null &"
+    else
+      builtins.readFile ./openAsyar.sh;
 in
 {
   home.packages = lib.mkIf isLinux [ asyar ];
@@ -62,8 +67,7 @@ in
             "@filter@"
             "@pgrep@"
             "@pkill@"
-            "@darwin@"
-            "@linuxRelaunch@"
+            "@relaunch@"
           ]
           [
             (lib.getExe pkgs.jq)
@@ -71,13 +75,7 @@ in
             (filter)
             (pgrep)
             (pkill)
-            (if isLinux then "0" else "1")
-            (
-              if isLinux then
-                "${lib.getExe' pkgs.util-linux "setsid"} ${lib.getExe asyar} >/dev/null 2>&1 < /dev/null &"
-              else
-                "echo \"asyarSettings: linux relaunch on darwin\" >&2; exit 1"
-            )
+            (relaunch)
           ]
       );
 }
