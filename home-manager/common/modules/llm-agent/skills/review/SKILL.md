@@ -1,0 +1,183 @@
+---
+name: review
+description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`.
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(bash ~/.claude/scripts/review-lanes.sh:*), Read, Edit, Write, Glob, Grep
+---
+
+# Review
+
+引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、複数観点から並列に行い、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーに選ばせ、選ばれたものを同じセッションで修正する。
+
+## 引数
+
+次のどちらかを受け取る。どちらも渡されない場合はユーザーに確認する。
+
+- pushする前のブランチのレビュー
+    - `$1`: ブランチをチェックアウトしたworktreeの絶対パス
+    - `$2`: 分岐元ブランチ
+- PRのレビュー
+    - `$1`: PR番号
+
+## 手順
+
+### 1. 差分の収集
+
+PR番号を渡された場合、以下を並列で取得する。
+
+```bash
+gh pr view <PR番号> --json number,title,body,headRefName,baseRefName,author,files,additions,deletions
+gh pr diff <PR番号>
+```
+
+worktreeと分岐元ブランチを渡された場合、以下を並列で取得する。
+
+```bash
+git -C <worktree> branch --show-current
+git -C <worktree> log --format='%s%n%n%b' <分岐元ブランチ>..HEAD
+git -C <worktree> diff <分岐元ブランチ>...HEAD
+```
+
+- レビュー担当へ渡すもの
+    - PRタイトル
+        - ブランチ名
+    - PR本文
+        - コミットメッセージの一覧
+
+diffは大きくても全部をレビュー対象にする。
+
+### 2. 並列レビュー
+
+PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで8観点を並列にレビューする。
+
+```bash
+bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
+```
+
+標準出力は指摘のJSON配列で、各要素は `perspective`, `severity`, `file`, `line`, `category`, `problem`, `fix` を持つ。指摘がなければ `[]`。失敗したら標準エラーを書いて止める。
+
+### 3. 結果の統合
+
+スクリプトが返したfindingsをマージする。
+
+- 同一の file, line, problem をもつ重複
+    - 1件に統合する
+    - `perspectives` に元の観点名を列挙する
+- 重複していない指摘
+    - どの観点から出たかをタグ付けする
+- 並び順
+    - severity
+        - REJECT
+        - Warning
+    - ファイルパス昇順
+    - 行番号昇順
+- 各指摘に `F1`, `F2` のような通し番号を付ける
+    - 以降の選択と修正フェーズでこの番号を使う
+- 各指摘に対応要否の所見を付ける
+    - 「対応すべき」
+    - 「対応不要」
+    - 「判断保留」
+    - 理由と対応方針を1-2文で書く
+    - 必要なら該当ファイルをReadで開いて現状を確認してから判断する
+    - 自分で妥当性を検証した結果を書く
+
+### 4. 出力フォーマット
+
+Markdownで以下の形式で出力する。指摘が0件なら「指摘なし」とだけ書いて終了する。前置きは書かない。
+
+```markdown
+## REJECT
+
+### F1. <file>:<line> [観点1, 観点2]
+**問題**: <problem>
+**修正**: <fix>
+**カテゴリ**: <category>
+**所見**: <対応すべき/対応不要/判断保留: 理由と対応方針>
+
+<以降同様>
+
+## Warning
+
+<以降同様>
+```
+
+REJECTが1件でもあれば末尾に `判定: REJECT` を追記する。すべてWarningのみなら `判定: Warning`、指摘なしなら `判定: APPROVE`。
+
+### 5. 対応する指摘の選択
+
+所見を付けたステップ4の出力を提示したあと、`@questions@` で対応する指摘をユーザーに選ばせる。複数の指摘を選んでよい。
+
+- 1問あたり指摘は4件まで
+- 1回に出す問いは4つまで
+- findingsを番号順に4件ずつのグループに分割し、各グループを1問として並べる
+    - 問いは「対応する指摘を選択してください」
+    - 4問に収まらない分は、番号順に `@questions@` でもう一度出す
+- 各選択肢に入れるもの
+    - 見出し: `F<番号>: <file>:<line>`
+    - 説明: `[severity][所見: 対応すべき/不要/保留] <problemの要約>`
+- 所見を番号順に列挙する
+
+ユーザーが1件も選ばなければ「対応対象なし」と1行だけ返して終了する。
+
+### 6. ブランチの準備
+
+1. 作業ディレクトリを決める。
+  - worktreeを引数で渡された場合
+    - そのworktreeの絶対パスを作業ディレクトリとする。
+  - `git worktree list` で、対象PRのブランチをチェックアウトしてあるローカルworktreeが見つかった場合
+    - そのworktreeの絶対パスを作業ディレクトリとする。
+  - 見つからなかった場合
+    - remoteブランチと同名のworktreeを作る。
+2. 以降のファイル操作はworktree配下の絶対パスで行う。
+
+### 7. 選択された指摘の修正
+
+同一ファイルへの変更は順番に、依存があれば依存順に処理する。
+
+- 修正はすべてステップ6で確定したworktree配下の絶対パスで行う
+    - Read/Editにも同じパスを使う
+- findingの内容と対象ファイル、行を確認する
+    - 必要ならファイルをReadで開き、diffとの整合を取る
+- 潜在的なバグの場合
+    - 対象はseverity: REJECTのsecurity / code-quality / testingカテゴリなど
+    - まず落ちるテストを書き、失敗することを確認してから修正する
+        - t-wada TDD Style
+- それ以外の場合
+    - 直接コードを修正する
+- テストを実行する
+
+### 8. コミットとプッシュ
+
+- git操作はすべてステップ6の作業ディレクトリに対して行う
+    - `git -C <worktree絶対パス>` を付ける
+- `git status` と `git diff` で意図した変更のみが含まれているか確認する
+- `git add` で対象ファイルを指定してstageする
+- `nix develop -c git commit` でコミットする
+    - メッセージは英語のconventional commitで書く
+    - 対応した内容を本文に列挙する
+- コミットメッセージには何を直したかを書く
+    - `F1` のようなfinding番号は書かない
+- 追加のプッシュは `@questions@` でユーザーに確認してから行う
+
+### 9. まとめの出力
+
+対応済みと未対応のfindingを番号順に列挙する。
+
+```markdown
+## 対応済み
+- F1: <one-line summary>
+- F3: <one-line summary>
+
+## 未対応
+- F2: <理由 or 「ユーザー選択外」>
+```
+
+## 注意
+
+- `severity` の判定はポリシーファイルの表に従わせる
+- ポリシー本文が日本語なので、指摘も日本語で書く
+- 変更ファイル外の既存問題はWarning扱いにする
+- diffに登場しない行の推測指摘は禁止する
+    - ファクトチェックが必要な場合は該当ファイルをReadで開いてから指摘する
+- 修正フェーズでは、ファイルの現状をReadしてから、現状に合う最小の変更を実装する
+- 「対応不要」と判断したfinding
+    - まとめの「未対応」欄にその理由を1行で書く

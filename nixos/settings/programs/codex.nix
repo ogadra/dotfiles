@@ -1,5 +1,11 @@
-{ isucon, pkgs, ... }:
+{
+  isucon,
+  pkgs,
+  inputs,
+  ...
+}:
 let
+  fill = import ../../../lib/fill.nix;
   shared = ../../../home-manager/common/modules/llm-agent;
 in
 {
@@ -8,12 +14,15 @@ in
     "codex/hooks/pre-bash.sh" = {
       source = shared + "/scripts/pre-bash.sh";
     };
-    "codex/hooks/rtk-hook.sh".source = pkgs.writeShellScript "codex-managed-rtk-hook" ''
-      set -euo pipefail
-      # Codex requires an explicit allow decision to apply updatedInput.
-      ${pkgs.bash}/bin/bash ${shared + "/scripts/rtk-hook.sh"} \
-        | ${pkgs.jq}/bin/jq -c 'if .hookSpecificOutput.updatedInput then .hookSpecificOutput.permissionDecision = "allow" else . end'
-    '';
+    "codex/hooks/rtk-hook.sh".source = pkgs.writeShellScript "codex-managed-rtk-hook" (
+      fill ./codex-managed-rtk-hook.sh
+        [ "@bash@" "@rtk-hook@" "@jq@" ]
+        [
+          (pkgs.bash)
+          (shared + "/scripts/rtk-hook.sh")
+          (pkgs.jq)
+        ]
+    );
     "codex/hooks/normalize.sh" = {
       source = shared + "/scripts/normalize.sh";
     };
@@ -41,6 +50,9 @@ in
     "codex/hooks/gh/check.sh" = {
       source = shared + "/scripts/gh/check.sh";
     };
+    "codex/hooks/gh/lib.sh" = {
+      source = shared + "/scripts/gh/lib.sh";
+    };
     "codex/hooks/gh/block-repo-clone.sh" = {
       source = shared + "/scripts/gh/block-repo-clone.sh";
     };
@@ -59,6 +71,9 @@ in
         "codex/hooks/block-sudo.sh" = {
           source = shared + "/scripts/block-sudo.sh";
         };
+        "codex/hooks/block-non-nix.sh" = {
+          source = shared + "/scripts/block-non-nix.sh";
+        };
         "codex/hooks/git/block-no-verify.sh" = {
           source = shared + "/scripts/git/block-no-verify.sh";
         };
@@ -74,8 +89,8 @@ in
         "codex/hooks/git/block-bulk-add.sh" = {
           source = shared + "/scripts/git/block-bulk-add.sh";
         };
-        "codex/hooks/gh/block-pr-body.sh" = {
-          source = shared + "/scripts/gh/block-pr-body.sh";
+        "codex/hooks/gh/block-pr-body" = {
+          source = import (shared + "/scripts/gh/block-pr-body.nix") { inherit pkgs inputs; };
         };
       }
   );

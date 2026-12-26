@@ -1,10 +1,12 @@
 {
+  config,
   inputs,
   pkgs,
   username,
   ...
 }:
 let
+  fill = import ../../lib/fill.nix;
   # Desktop
   desktopSettings = [
     ../../nixos/settings/desktop/fonts.nix
@@ -15,6 +17,11 @@ let
   hardwareSettings = [
     ../../nixos/settings/hardware/audio.nix
     ../../nixos/settings/hardware/thunderbolt.nix
+  ];
+
+  # Network
+  networkSettings = [
+    ../../nixos/settings/network/arp.nix
   ];
 
   # Nix-ld
@@ -30,6 +37,7 @@ let
   # Programs
   programsSettings = [
     ../../nixos/settings/programs/1password.nix
+    ../../nixos/settings/programs/obs.nix
     ../../nixos/settings/programs/steam.nix
   ];
 
@@ -46,12 +54,21 @@ let
 in
 {
   networking.hostName = "bisharp";
+  nix.settings.cores = 16;
+
+  system.activationScripts.nix-gc.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 
   imports = [
     ./hardware-configuration.nix
   ]
   ++ desktopSettings
   ++ hardwareSettings
+  ++ networkSettings
   ++ nixLdSettings
   ++ powerSettings
   ++ programsSettings
@@ -65,10 +82,7 @@ in
 
   # TODO: split file for xremap settings
   hardware.uinput.enable = true;
-  services.udev.extraRules = ''
-    KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess"
-    KERNEL=="event*", NAME="input/%k", MODE="660", GROUP="input"
-  '';
+  services.udev.extraRules = builtins.readFile ./input.rules;
 
   users.users.${username}.extraGroups = [
     "input"

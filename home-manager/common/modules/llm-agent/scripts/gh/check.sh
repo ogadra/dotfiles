@@ -14,8 +14,11 @@ done
 [ -z "$GH_SEGMENTS" ] && exit 0
 
 # Run whichever guards the profile deployed
-for child in "$SCRIPT_DIR"/block-*.sh; do
-  printf '%s' "$GH_SEGMENTS" | "$child"
+for child in "$SCRIPT_DIR"/block-*; do
+  case "$child" in
+    *.sh) printf '%s' "$GH_SEGMENTS" | bash "$child" ;;
+    *) printf '%s' "$GH_SEGMENTS" | "$child" ;;
+  esac
   rc=$?
   [ "$rc" -ne 0 ] && exit "$rc"
 done

@@ -1,8 +1,15 @@
-{ lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
-  version = "16.0.0";
-  dmgUrl = "https://github.com/pqrs-org/Karabiner-Elements/releases/download/v${version}/Karabiner-Elements-${version}.dmg";
-  dmgSha256 = "b960f731890a74231c229e5453c4ee7109efb328c4fb63aed8974e347fd1f9c0";
+  fill = import ../../../../lib/fill.nix;
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  dmgUrl = darwin.url;
+  dmgSha256 = darwin.sha256;
   emacsLikeExcludedApps = [
     "^com\\.microsoft\\.VSCode$"
     "^com\\.github\\.wez\\.wezterm$"
@@ -12,6 +19,16 @@ let
     type = "frontmost_application_unless";
     bundle_identifiers = emacsLikeExcludedApps;
   };
+
+  sleepNow = pkgs.writeShellScript "karabiner-sleep-now" (builtins.readFile ./karabiner-sleep-now.sh);
+
+  lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } (
+    fill ./lockScreen.sh
+      [ "@lock-screen@" ]
+      [
+        (./lock-screen.c)
+      ]
+  );
 
   mkEmacsLike = from: to: {
     type = "basic";
@@ -114,6 +131,61 @@ let
         ];
 
         complex_modifications.rules = [
+          {
+            description = "Lock the screen with Control+F10";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f10";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${lockScreen}"; } ];
+              }
+            ];
+          }
+          {
+            description = "Sleep with Control+F11";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "f11";
+                  modifiers = {
+                    mandatory = [ "control" ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [ { shell_command = "${sleepNow}"; } ];
+              }
+            ];
+          }
+          {
+            description = "Show Asyar clipboard history with Option+Command+V";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "v";
+                  modifiers = {
+                    mandatory = [
+                      "option"
+                      "command"
+                    ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [
+                  {
+                    shell_command = "/usr/bin/open \"asyar://extensions/clipboard-history/show-clipboard\"";
+                  }
+                ];
+              }
+            ];
+          }
           {
             description = "New Rule for HHKB";
             manipulators = [
@@ -278,16 +350,14 @@ in
     text = builtins.toJSON karabinerConfig;
   };
 
-  home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/Karabiner-Elements.app" ]; then
-      _dmg=$(mktemp /tmp/karabiner-XXXXXX.dmg)
-      /usr/bin/curl -L -o "$_dmg" "${dmgUrl}"
-      echo "${dmgSha256}  $_dmg" | /usr/bin/shasum -a 256 -c - || { rm -f "$_dmg"; exit 1; }
-      _mnt=$(/usr/bin/mktemp -d /tmp/karabiner-mnt-XXXXXX)
-      /usr/bin/hdiutil attach "$_dmg" -mountpoint "$_mnt" -quiet
-      /usr/bin/sudo /usr/sbin/installer -pkg "$_mnt/Karabiner-Elements.pkg" -target /
-      /usr/bin/hdiutil detach "$_mnt" -quiet
-      rm -f "$_dmg"
-    fi
-  '';
+  home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    fill ./installKarabinerElements.sh
+      [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
+      [
+        (config.xdg.stateHome)
+        (version)
+        (dmgUrl)
+        (dmgSha256)
+      ]
+  );
 }

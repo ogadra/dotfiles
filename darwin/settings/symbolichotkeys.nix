@@ -1,5 +1,6 @@
 { config, lib, ... }:
 let
+  fill = import ../../lib/fill.nix;
   user = lib.escapeShellArg config.system.primaryUser;
 
   # A disabled entry needs no key; omitted ids fall back to macOS's enabled defaults
@@ -63,7 +64,10 @@ in
   };
 
   # The hotkey server reads the dict only at login unless activateSettings reloads it
-  system.activationScripts.postActivation.text = ''
-    launchctl asuser "$(id -u -- ${user})" sudo --user=${user} -- /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
-  '';
+  system.activationScripts.postActivation.text =
+    fill ./activate-settings.sh
+      [ "@user@" ]
+      [
+        (user)
+      ];
 }

@@ -11,12 +11,12 @@ EVENT=$(printf '%s' "$INPUT" | jq -r '.hook_event_name // ""')
 SESSION_ID=$(printf '%s' "$INPUT" | jq -r '.session_id // ""')
 [ -n "$SESSION_ID" ] || exit 0
 
-flag_dir="${XDG_RUNTIME_DIR:-/tmp}/claude-orchestrator"
-flag="$flag_dir/${SESSION_ID//[^[:alnum:]-]/_}"
+flag=$(bash "$SCRIPT_DIR/orchestrator-flag.sh" "$SESSION_ID")
+flag_dir=$(dirname "$flag")
 
 deny() {
   # shellcheck disable=SC2016
-  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `herdr tab create` + `herdr agent start` and close it with `herdr tab close` when it finishes.\n' "$1" >&2
+  printf 'Blocked: this session runs the orchestrator skill, so %s Delegate the work to an idle herdr lane, or open a temporary one with `bash ~/.claude/scripts/orchestrator-lane.sh` and close it with `bash ~/.claude/scripts/orchestrator-close.sh` when it finishes.\n' "$1" >&2
   exit 2
 }
 
@@ -25,6 +25,12 @@ case "$EVENT" in
   UserPromptSubmit)
     if printf '%s' "$INPUT" | jq -e '.prompt // "" | test("^\\s*/orchestrator(\\s|$)")' >/dev/null; then
       mkdir -p "$flag_dir" && touch "$flag"
+      TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // ""')
+      SUMMARY=$({ [ -f "$TRANSCRIPT" ] && grep -h -e '"type":"custom-title"' -e '"type":"ai-title"' "$TRANSCRIPT"; } | jq -rs '(map(select(.type == "custom-title")) | last | .customTitle) // (map(select(.type == "ai-title")) | last | .aiTitle) // ""')
+      [ -n "$SUMMARY" ] || SUMMARY=$(printf '%s' "$INPUT" | jq -r '.prompt | sub("^\\s*/orchestrator\\s*"; "") | gsub("\\s+"; " ") | .[0:50]')
+      SUMMARY=${SUMMARY#orchestrator: }
+      [ "$SUMMARY" != orchestrator ] || SUMMARY=""
+      jq -cn --arg title "orchestrator${SUMMARY:+: $SUMMARY}" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", sessionTitle: $title}}'
     fi
     exit 0
     ;;
@@ -50,6 +56,8 @@ fi
 case "$TOOL" in
   Bash)
     CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // ""')
+    # The text is typed into an input box for the user to run, so it is not work the parent does inline
+    printf '%s' "$CMD" | bash "$SCRIPT_DIR/send-text.sh" >/dev/null && exit 0
     while IFS= read -r SEG; do
       [ -n "$SEG" ] || continue
       # Instructions travel by SendMessage or as a file path in `herdr agent start` arguments, so no herdr command needs a substitution and any substitution could run work inline
@@ -62,11 +70,11 @@ case "$TOOL" in
         "herdr agent prompt"*) deny "herdr agent prompt is not allowed. Send instructions, rulings and notices to the worker's session with SendMessage." ;;
       esac
       case "$SEG" in
-        # Issue reading and report checks run in lanes too, so the parent keeps only herdr and jq for herdr's JSON output
-        "herdr "* | "jq "*) ;;
-        *) deny "only herdr and jq run here." ;;
+        # Issue reading and report checks run in lanes too, so the parent keeps only what driving lanes and handing commands to the user need
+        "herdr "* | "jq "* | "bash "[~]"/.claude/scripts/orchestrator-lane.sh "* | "bash "[~]"/.claude/scripts/orchestrator-close.sh "* | "bash "[~]"/.claude/scripts/review-lanes.sh "*) ;;
+        *) deny "only herdr, jq and the lane scripts run here." ;;
       esac
-    done < <(printf '%s' "$CMD" | "$SCRIPT_DIR/normalize.sh")
+    done < <(printf '%s' "$CMD" | bash "$SCRIPT_DIR/normalize.sh")
     ;;
   # Instruction files live in a temporary directory, which keeps Write from editing the repository itself
   Write)

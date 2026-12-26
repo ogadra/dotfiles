@@ -22,7 +22,8 @@ while IFS= read -r SEG; do
       esac
       # An empty -C is a no-op
       [ -z "$DIR" ] && DIR=.
-      case "$DIR" in "~"|"~/"*) DIR=$HOME${DIR#~} ;; esac
+      # ${DIR#~} would tilde-expand its own pattern
+      case "$DIR" in "~"|"~/"*) DIR=$HOME${DIR:1} ;; esac
       # `cd -` needs OLDPWD, which is untracked
       [ "$DIR" = "-" ] && continue
       # A failed cd keeps the old cwd, matching a `;` chain
@@ -41,7 +42,7 @@ done
 
 # Run whichever guards the profile deployed
 for child in "$SCRIPT_DIR"/block-*.sh; do
-  printf '%s' "$GIT_SEGMENTS" | "$child"
+  printf '%s' "$GIT_SEGMENTS" | bash "$child"
   rc=$?
   [ "$rc" -ne 0 ] && exit "$rc"
 done

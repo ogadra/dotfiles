@@ -1,0 +1,1 @@
+defaults write NSGlobalDomain CGDisableCursorLocationMagnification -bool true

@@ -11,7 +11,7 @@ jobs:
   renovate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: app-token
         with:
           client-id: ${{ secrets.RENOVATE_APP_CLIENT_ID }}
@@ -28,10 +28,11 @@ jobs:
               commitMessageExtra: "(\($date))"
             }
           }' > renovate-dated-config.json
-      - uses: renovatebot/github-action@1c0cf989c02653fba0efe7ca5772338860ca71dc # v46.3.12
+      - uses: renovatebot/github-action@6207c0d561960041bfbfef7521f6603c895b286a # v48.0.4
         with:
           token: ${{ steps.app-token.outputs.token }}
-          renovate-version: 44.202.1
+          renovate-version: 45.49.7
           configurationFile: renovate-dated-config.json
         env:
           RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ALLOWED_COMMANDS: '["^node home-manager/common/cli/devin/update-manifest\\.ts$", "^node home-manager/common/apps/asyar/update-manifest\\.ts$", "^node home-manager/common/apps/update-sha256\\.ts home-manager/common/apps/[a-z-]+/gui\\.nix$"]'

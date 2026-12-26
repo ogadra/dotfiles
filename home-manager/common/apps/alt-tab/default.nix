@@ -1,9 +1,11 @@
-{ lib, ... }:
+{ config, lib, ... }:
 let
+  fill = import ../../../../lib/fill.nix;
   # The nixpkgs build is ad-hoc signed, so its cdhash shifts on every rebuild and TCC grants like screen recording lapse with it; the official build is notarized and identified by TeamIdentifier, so the grants stick
-  version = "11.4.3";
-  zipUrl = "https://github.com/lwouis/alt-tab-macos/releases/download/v${version}/AltTab-${version}.zip";
-  zipSha256 = "f6471d3cfc3ca70986ab55fe2dd334da5ad629d517eaf8eb3449fc0e7123eddd";
+  darwin = (import ./gui.nix).targets.aarch64-darwin;
+  version = darwin.version;
+  zipUrl = darwin.url;
+  zipSha256 = darwin.sha256;
 in
 {
   targets.darwin.defaults."com.lwouis.alt-tab-macos" = {
@@ -107,21 +109,23 @@ in
     windowMaxWidthInRow = 30;
   };
 
-  home.activation.installAltTab = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    if [ ! -d "/Applications/AltTab.app" ]; then
-      _zip=$(mktemp /tmp/alttab-XXXXXX.zip)
-      /usr/bin/curl -L -o "$_zip" "${zipUrl}"
-      echo "${zipSha256}  $_zip" | /usr/bin/shasum -a 256 -c - || { rm -f "$_zip"; exit 1; }
-      _dir=$(/usr/bin/mktemp -d /tmp/alttab-dir-XXXXXX)
-      /usr/bin/unzip -q "$_zip" -d "$_dir"
-      /bin/cp -R "$_dir/AltTab.app" /Applications/
-      /usr/bin/xattr -dr com.apple.quarantine /Applications/AltTab.app
-      rm -rf "$_zip" "$_dir"
-    fi
-  '';
+  home.activation.installAltTab = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    fill ./installAltTab.sh
+      [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ]
+      [
+        (config.xdg.stateHome)
+        (version)
+        (zipUrl)
+        (zipSha256)
+      ]
+  );
 
   # Shortcuts are NSKeyedArchiver blobs that targets.darwin.defaults cannot write, so import the plist after writeBoundary, which is where that option has already been applied
-  home.activation.altTabShortcuts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    /usr/bin/defaults import com.lwouis.alt-tab-macos ${./com.lwouis.alt-tab-macos.plist}
-  '';
+  home.activation.altTabShortcuts = lib.hm.dag.entryAfter [ "writeBoundary" ] (
+    fill ./altTabShortcuts.sh
+      [ "@alt-tab-plist@" ]
+      [
+        (./com.lwouis.alt-tab-macos.plist)
+      ]
+  );
 }

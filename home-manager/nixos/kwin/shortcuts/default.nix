@@ -1,7 +1,7 @@
 { ... }:
 {
   imports = [
-    ./cliphist.nix
+    ./asyar.nix
     ./kwin.nix
     ./media.nix
     ./plasmashell.nix
