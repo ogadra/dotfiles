@@ -64,12 +64,39 @@ let
   # Reclaim starts here, a little below the hard cap, so the page cache shrinks before anything is killed
   memoryHigh = "42G";
 
+  # Run by Strata before it loads the model: wait for ComfyUI's jobs, then make it give the VRAM back; a stopped ComfyUI holds nothing, so curl failing just ends the wait
+  comfyuiYield = pkgs.writeShellApplication {
+    name = "strata-comfyui-yield";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = builtins.readFile ./strata-comfyui-yield.sh;
+  };
+
+  # Seconds a ComfyUI job may keep Strata waiting before the request gets a 503
+  yieldTimeoutS = 600;
+  # MiB free before loading; below what the model needs at start, so ComfyUI's leftovers refuse the load instead of running it out of memory
+  minFreeVramMib = 12000;
+
   strataServeInner = pkgs.writeShellScript "strata-serve-inner" (
     fill ./strata-serve-inner.sh
-      [ "@strataCli@" "@dataDir@" "@servePort@" ]
+      [
+        "@strataCli@"
+        "@dataDir@"
+        "@jq@"
+        "@comfyuiYield@"
+        "@yieldTimeoutS@"
+        "@minFreeVramMib@"
+        "@servePort@"
+      ]
       [
         (strataCli)
         (dataDir)
+        (pkgs.jq)
+        (comfyuiYield)
+        (toString yieldTimeoutS)
+        (toString minFreeVramMib)
         (toString servePort)
       ]
   );
