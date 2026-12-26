@@ -33,6 +33,7 @@ let
     ../../common/cli/hunk
     ../../common/cli/jq
     ../../common/cli/mpv
+    ../../common/cli/pi
     ../../common/cli/rtk
     ../../common/cli/starship
     ../../common/cli/strata

@@ -56,7 +56,7 @@ let
   # Setup downloads the model into this data folder at its own pinned revision and SHA-256, because 84.5 GB in the closure overflows CI runners and cachix
   dataDir = "Documents/Strata";
 
-  # Loopback only: Open WebUI in nixos/settings/programs/strata.nix is the one client and the LAN entry point
+  # Loopback only: Pi and Open WebUI on this PC are the clients, and Open WebUI is the LAN entry point
   servePort = 8792;
 
   # IQ3_S wants ~60 GiB of RAM on this swapless 62 GiB PC, which froze the desktop; 44 GiB leaves ~7 GiB above the desktop's usual ~11 GiB

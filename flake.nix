@@ -29,6 +29,12 @@
       url = "github:xai-org/grok-build/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8";
       flake = false;
     };
+    # v1.12.0 was released 2026-12-25, under 3 days ago, and ships the semver ReDoS fix GHSA-rfgr-cjwv-66j6
+    pi = {
+      url = "github:earendil-works/pi/145f6b3a1f9239e82e587ad60a17290227ae1b55";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-darwin-x64.follows = "nixpkgs";
+    };
     nix-takt = {
       url = "github:ogadra/nix-takt";
     };

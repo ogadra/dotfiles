@@ -1,0 +1,17 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "strata": {
+      "baseUrl": "http://127.0.0.1:8792/v1",
+      "api": "openai-completions",
+      "apiKey": "strata",
+      "models": [
+        {
+          "id": "strata",
+          "name": "Strata",
+          "contextWindow": 65536
+        }
+      ]
+    }
+  }
+}
