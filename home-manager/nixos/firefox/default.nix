@@ -1,9 +1,16 @@
-{ pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
-  clearCtrlJ = "${pkgs.python3}/bin/python3 ${./clear_ctrl_j.py}";
+  # Firefox 147+ reads profiles from this directory. Path=default is shared by every host and holds no per-machine profile data.
+  firefoxDir = "${config.xdg.configHome}/mozilla/firefox";
+  clearCtrlJ = "${pkgs.python3}/bin/python3 ${./clear_ctrl_j.py} ${lib.escapeShellArg firefoxDir}";
 in
 {
-  home.file.".mozilla/firefox/profiles.ini".source = ./profiles.ini;
+  xdg.configFile."mozilla/firefox/profiles.ini".source = ./profiles.ini;
 
-  home.activation.clearFirefoxCtrlJSearch = lib.hm.dag.entryAfter [ "writeBoundary" ] clearCtrlJ;
+  home.activation.clearFirefoxCtrlJSearch = lib.hm.dag.entryAfter [ "linkGeneration" ] clearCtrlJ;
 }
