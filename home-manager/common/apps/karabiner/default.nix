@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
   dmgUrl = darwin.url;
@@ -22,9 +23,11 @@ let
   sleepNow = pkgs.writeShellScript "karabiner-sleep-now" (builtins.readFile ./karabiner-sleep-now.sh);
 
   lockScreen = pkgs.runCommandCC "karabiner-lock-screen" { } (
-    builtins.replaceStrings [ "@lock-screen@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (./lock-screen.c)
-    ]) (builtins.readFile ./lockScreen.sh)
+    fill ./lockScreen.sh
+      [ "@lock-screen@" ]
+      [
+        (./lock-screen.c)
+      ]
   );
 
   mkEmacsLike = from: to: {
@@ -157,6 +160,29 @@ let
                   };
                 };
                 to = [ { shell_command = "${sleepNow}"; } ];
+              }
+            ];
+          }
+          {
+            description = "Show Asyar clipboard history with Option+Command+V";
+            manipulators = [
+              {
+                type = "basic";
+                from = {
+                  key_code = "v";
+                  modifiers = {
+                    mandatory = [
+                      "option"
+                      "command"
+                    ];
+                    optional = [ "caps_lock" ];
+                  };
+                };
+                to = [
+                  {
+                    shell_command = "/usr/bin/open \"asyar://extensions/clipboard-history/show-clipboard\"";
+                  }
+                ];
               }
             ];
           }
@@ -325,14 +351,13 @@ in
   };
 
   home.activation.installKarabinerElements = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./installKarabinerElements.sh
+      [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
       [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
         (dmgSha256)
       ]
-    ) (builtins.readFile ./installKarabinerElements.sh)
   );
 }

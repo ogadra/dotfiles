@@ -9,6 +9,7 @@ let
   isLinux = pkgs.stdenv.hostPlatform.isLinux;
 
   herdrBin = "${config.programs.herdr.package}/bin/herdr";
+  gitBin = "${pkgs.git}/bin/git";
   # Fork the focused pane's Claude session into a background tab; the script resolves the session from the pane's claude pid
   forkClaude = pkgs.writeShellApplication {
     name = "herdr-fork-claude";
@@ -88,7 +89,9 @@ in
     "wezterm/render.lua".source = pkgs.replaceVars ./render.lua {
       inherit platformConfig;
     };
-    "wezterm/tab-bar.lua".source = ./tab-bar.lua;
+    "wezterm/tab-bar.lua".source = pkgs.replaceVars ./tab-bar.lua {
+      inherit gitBin;
+    };
     "wezterm/window.lua".source = ./window.lua;
   };
 

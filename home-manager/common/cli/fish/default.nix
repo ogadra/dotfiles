@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   paths =
     config.home.sessionPath
     ++ lib.optional pkgs.stdenv.hostPlatform.isLinux "/run/wrappers/bin"
@@ -32,9 +33,12 @@ in
 
   programs.fish = {
     enable = true;
-    shellInit = builtins.replaceStrings [ "@paths@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (lib.concatStringsSep " " paths)
-    ]) (builtins.readFile ./shellInit.fish);
+    shellInit =
+      fill ./shellInit.fish
+        [ "@paths@" ]
+        [
+          (lib.concatStringsSep " " paths)
+        ];
     interactiveShellInit = builtins.readFile ./interactiveShellInit.fish;
   };
 }

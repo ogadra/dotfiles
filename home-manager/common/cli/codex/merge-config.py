@@ -1,5 +1,4 @@
 import copy
-import os
 import sys
 import tempfile
 from pathlib import Path
@@ -20,4 +19,5 @@ with tempfile.NamedTemporaryFile(
     delete=False,
 ) as output:
     output.write(tomlkit.dumps(config))
-os.replace(output.name, config_path)
+    temporary = Path(output.name)
+temporary.replace(config_path)
