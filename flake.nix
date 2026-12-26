@@ -138,6 +138,11 @@
           username = "ogadra";
           isucon = true;
         });
+        umbreon = nixosSystem (nixosSystemArgs {
+          system = "x86_64-linux";
+          profile = "umbreon";
+          username = "ogadra";
+        });
       };
 
       darwinConfigurations = {
