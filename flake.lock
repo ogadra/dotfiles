@@ -309,6 +309,30 @@
         "type": "github"
       }
     },
+    "pi": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "nixpkgs-darwin-x64": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798223198,
+        "narHash": "sha256-ivbJVyL22LtbPofPM7DuOa0G54Vq6iHL6gAtwnRBVfk=",
+        "owner": "earendil-works",
+        "repo": "pi",
+        "rev": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+        "type": "github"
+      },
+      "original": {
+        "owner": "earendil-works",
+        "repo": "pi",
+        "rev": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+        "type": "github"
+      }
+    },
     "plasma-manager": {
       "inputs": {
         "home-manager": [
@@ -387,6 +411,7 @@
         "nix-takt": "nix-takt",
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-discord": "nixpkgs-discord",
+        "pi": "pi",
         "plasma-manager": "plasma-manager",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",

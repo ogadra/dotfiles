@@ -5,11 +5,10 @@ let
 in
 {
   # A phone-friendly chat UI for Strata, because Strata's own UI refuses host controls from any origin but localhost
-  # The upstream image instead of services.open-webui: nixpkgs' package is unfree, so it is never cached, and posthog in it is broken with mcp >= 2
   virtualisation.oci-containers = {
     backend = "docker";
     containers.open-webui = {
-      # v0.13.0 was released less than 3 days ago; the digest pins the multi-arch index of v0.12.5
+      # nixpkgs' open-webui is unfree and never cached, and its posthog is broken with mcp >= 2; v0.13.0 was under 3 days old, so this digest pins v0.12.5
       image = "ghcr.io/open-webui/open-webui:v0.12.5@sha256:03443b8de6b617da9d900edd09b4bf1cb0ddbfdcba6afb42c548336a0b821ded";
       # Host networking so the container reaches Strata on the host's loopback, which a bridge network cannot
       extraOptions = [ "--network=host" ];
