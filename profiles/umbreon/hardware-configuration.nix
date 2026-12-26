@@ -1,4 +1,3 @@
-# OS disk labeled at install; other disks keep UUIDs
 {
   config,
   lib,
@@ -29,7 +28,6 @@
     fsType = "ext4";
   };
 
-  # 0077 is the generate-config default
   fileSystems."/boot" = {
     device = "/dev/disk/by-label/BOOT";
     fsType = "vfat";
@@ -62,7 +60,6 @@
   swapDevices = [
     {
       device = "/swapfile";
-      # MiB
       size = 8192;
     }
   ];

@@ -4,11 +4,6 @@ let
     ../../common/cli/direnv
     ../../common/cli/git
     ../../common/cli/gh
-    ../../common/cli/gnumake
-    ../../common/cli/jq
-    ../../common/cli/nano
-    ../../common/cli/tree
-    ../../common/cli/unzip
   ];
 in
 {

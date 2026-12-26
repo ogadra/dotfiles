@@ -6,7 +6,6 @@
 }:
 {
   networking.hostName = "umbreon";
-  # 8 threads
   nix.settings.cores = 8;
 
   system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
@@ -18,13 +17,11 @@
 
   services.openssh.enable = true;
 
-  # UHD 730 is iHD
   hardware.graphics = {
     enable = true;
     extraPackages = [ pkgs.intel-media-driver ];
   };
 
-  # default is closed
   services.tailscale = {
     enable = true;
     openFirewall = true;
