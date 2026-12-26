@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Asyar Clipboard
+Exec=asyar asyar://extensions/clipboard-history/show-clipboard
+Type=Application
+NoDisplay=true

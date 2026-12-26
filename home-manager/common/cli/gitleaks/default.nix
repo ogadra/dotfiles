@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   gitleaksConfig = "${config.xdg.configHome}/gitleaks/gitleaks.toml";
   gitleaksRelPath = "github.com/ogadra/dotfiles/data/gitleaks.toml";
 in
@@ -14,13 +15,12 @@ in
   home.sessionVariables.GITLEAKS_CONFIG = gitleaksConfig;
 
   home.activation.gitleaksConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@ghq@" "@gitleaksRelPath@" "@gitleaksConfig@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./gitleaksConfig.sh
+      [ "@ghq@" "@gitleaksRelPath@" "@gitleaksConfig@" ]
       [
         (pkgs.ghq)
         (gitleaksRelPath)
         (gitleaksConfig)
       ]
-    ) (builtins.readFile ./gitleaksConfig.sh)
   );
 }

@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   shared = ../../modules/llm-agent;
 
   devinManifest = lib.importJSON ./manifest.json;
@@ -20,18 +21,22 @@ let
     name = "devin-cli-wrapped";
     paths = [ devin-cli-unwrapped ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
-    postBuild = builtins.replaceStrings [ "@permissionMode@" "@hkProfile@" ] (map
-      (import ../../../../lib/coerce-string.nix)
-      [
-        (if isucon then "dangerous" else "smart")
-        (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-      ]
-    ) (builtins.readFile ./postBuild.sh);
+    postBuild =
+      fill ./postBuild.sh
+        [ "@permissionMode@" "@hkProfile@" ]
+        [
+          (if isucon then "dangerous" else "smart")
+          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
+        ];
   };
 
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
 
-  # Reading ~/.claude would add Claude Code's question rules beside Devin's, so the rules come from ~/.config/devin and the skills from ~/.agents/skills
+  # Reading ~/.claude would add Claude Code's question rules beside Devin's, and Devin prefers ~/.config/devin/skills over ~/.agents/skills for the same skill.
+  questionSkills = import (shared + "/skill-questions.nix") {
+    inherit pkgs lib isucon;
+    questions = ./questions.md;
+  };
   mergedConfig = (pkgs.formats.json { }).generate "devin-config-fragment.json" {
     hooks = hooksConfig.hooks;
     permissions = import ./permissions.nix { inherit isucon; };
@@ -52,6 +57,9 @@ in
       questions = ./questions.md;
     };
   }
+  // lib.mapAttrs' (
+    path: source: lib.nameValuePair ".config/devin/skills/${path}" { inherit source; }
+  ) questionSkills
   // lib.optionalAttrs (!isucon) {
     ".config/devin/RTK.md".source = ../rtk/RTK.md;
   }
@@ -59,11 +67,11 @@ in
 
   # devin itself rewrites config.json (model, org), so merge the managed keys instead of replacing the file
   home.activation.mergeDevinConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@jq@" "@mergedConfig@" ] (map (import ../../../../lib/coerce-string.nix)
+    fill ./mergeDevinConfig.sh
+      [ "@jq@" "@mergedConfig@" ]
       [
         (pkgs.jq)
         (mergedConfig)
       ]
-    ) (builtins.readFile ./mergeDevinConfig.sh)
   );
 }

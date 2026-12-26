@@ -1,12 +1,12 @@
 ---
 name: review
-description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel using herdr lanes, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`.
-allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(bash ~/.claude/scripts/review-lanes.sh:*), Bash(herdr:*), Read, Edit, Write, Glob, Grep
+description: Review a branch before it is pushed, or a GitHub pull request, from multiple perspectives in parallel, output only findings, then let the user pick which to fix in the same session. Use before pushing commits with `/review <worktree path> <base branch>`, when the user asks to review a PR by number, mentions "レビュー" / "PRレビュー" / "PR review", or invokes `/review <number>`.
+allowed-tools: Bash(gh pr view:*), Bash(gh pr diff:*), Bash(gh pr list:*), Bash(gh pr checkout:*), Bash(gh api:*), Bash(git log:*), Bash(git -C:*), Bash(git status:*), Bash(git diff:*), Bash(git checkout:*), Bash(git fetch:*), Bash(git add:*), Bash(git push:*), Bash(git worktree:*), Bash(nix develop -c git commit:*), Bash(docker build:*), Bash(bash ~/.claude/scripts/review-lanes.sh:*), Read, Edit, Write, Glob, Grep
 ---
 
 # Review
 
-引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、herdrの別タブで複数観点から並列に行い、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーに選ばせ、選ばれたものを同じセッションで修正する。
+引数として渡された、pushする前のブランチ、またはPR番号のコードレビューを、複数観点から並列に行い、結果を統合して指摘だけを出力する。出力後、どの指摘に対応するかをユーザーに選ばせ、選ばれたものを同じセッションで修正する。
 
 ## 引数
 
@@ -45,36 +45,19 @@ git -C <worktree> diff <分岐元ブランチ>...HEAD
 
 diffは大きくても全部をレビュー対象にする。
 
-### 2. herdrレーンで並列レビュー
+### 2. 並列レビュー
 
-PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで8つのherdrレーンを起動する。
+PRタイトル、本文、完全なdiffを含むレビューコンテキストファイルを作り、次のスクリプトで8観点を並列にレビューする。
 
 ```bash
 bash ~/.claude/scripts/review-lanes.sh <repoの絶対パス> <レビューコンテキストファイル>
 ```
 
-コンテキストファイルにはPRタイトル、PR本文、完全なdiffを記載する。ブランチのレビューでは、タイトルにブランチ名、本文にコミットメッセージの一覧を使う。出力されたJSONからpane IDを控える。結果を受け取ったレーンは、その場で `bash ~/.claude/scripts/orchestrator-close.sh <pane_id>` でタブごと閉じ、履歴を `claude -r` の候補から外す。
-
-スクリプトは8観点分の指示ファイルを作成し、各レーンのJSONにpane IDと観点名を付けて返す。
-
-#### 観点とポリシーファイル対応表
-
-すべて `~/.claude/skills/review/policies/` 配下のファイルをReadで開かせる。
-
-| 観点 | ポリシーファイル |
-|------|-----------------|
-| absolute-rules | `absolute-rules.md` |
-| stop-slop | `stop-slop.md` |
-| security | `security.md` |
-| architecture | `architecture.md` |
-| code-quality | `code-quality.md` |
-| testing | `testing.md` |
-| ai-antipattern | `ai-antipattern.md` |
-| version | `version.md` |
+標準出力は指摘のJSON配列で、各要素は `perspective`, `severity`, `file`, `line`, `category`, `problem`, `fix` を持つ。指摘がなければ `[]`。失敗したら標準エラーを書いて止める。
 
 ### 3. 結果の統合
 
-8つのレーンから返ったfindingsをマージする。
+スクリプトが返したfindingsをマージする。
 
 - 同一の file, line, problem をもつ重複
     - 1件に統合する
@@ -121,20 +104,16 @@ REJECTが1件でもあれば末尾に `判定: REJECT` を追記する。すべ�
 
 ### 5. 対応する指摘の選択
 
-所見を付けたステップ4の出力を提示したあと、`AskUserQuestion` をmultiSelect: trueで呼び出し、対応する指摘をユーザーに選ばせる。
+所見を付けたステップ4の出力を提示したあと、`@questions@` で対応する指摘をユーザーに選ばせる。複数の指摘を選んでよい。
 
-- 1問あたり `options` は最大4件
-- 1回の呼び出しで `questions` は最大4問
-    - 1画面に最大16件並べられる
+- 1問あたり指摘は4件まで
+- 1回に出す問いは4つまで
 - findingsを番号順に4件ずつのグループに分割し、各グループを1問として並べる
-    - `question` の例
-        - グループ1: 対応する指摘を選択してください
-    - `header` は「対応対象」で統一する
-    - 16件に収まらない分
-        - 続きを番号順にAskUserQuestionでもう一度出す
-- 各optionに入れる値
-    - `label`: `F<番号>: <file>:<line>`
-    - `description`: `[severity][所見: 対応すべき/不要/保留] <problemの要約>`
+    - 問いは「対応する指摘を選択してください」
+    - 4問に収まらない分は、番号順に `@questions@` でもう一度出す
+- 各選択肢に入れるもの
+    - 見出し: `F<番号>: <file>:<line>`
+    - 説明: `[severity][所見: 対応すべき/不要/保留] <problemの要約>`
 - 所見を番号順に列挙する
 
 ユーザーが1件も選ばなければ「対応対象なし」と1行だけ返して終了する。
@@ -177,7 +156,7 @@ REJECTが1件でもあれば末尾に `判定: REJECT` を追記する。すべ�
     - 対応した内容を本文に列挙する
 - コミットメッセージには何を直したかを書く
     - `F1` のようなfinding番号は書かない
-- 追加のプッシュは `AskUserQuestion` でユーザーに確認してから行う
+- 追加のプッシュは `@questions@` でユーザーに確認してから行う
 
 ### 9. まとめの出力
 

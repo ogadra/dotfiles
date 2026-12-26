@@ -1,7 +1,15 @@
-{ pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
-  clearCtrlJ = "${pkgs.python3}/bin/python3 ${./clear_ctrl_j.py}";
+  firefoxDir = "${config.xdg.configHome}/mozilla/firefox";
+  clearCtrlJ = "${pkgs.python3}/bin/python3 ${./clear_ctrl_j.py} ${lib.escapeShellArg firefoxDir}";
 in
 {
-  home.activation.clearFirefoxCtrlJSearch = lib.hm.dag.entryAfter [ "writeBoundary" ] clearCtrlJ;
+  xdg.configFile."mozilla/firefox/profiles.ini".source = ./profiles.ini;
+
+  home.activation.clearFirefoxCtrlJSearch = lib.hm.dag.entryAfter [ "linkGeneration" ] clearCtrlJ;
 }

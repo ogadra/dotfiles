@@ -1,7 +1,0 @@
-[Desktop Entry]
-Name=Cliphist Menu
-Comment=Show clipboard history
-Exec=cliphist-paste
-Type=Application
-Icon=edit-paste
-NoDisplay=true

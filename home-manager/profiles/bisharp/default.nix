@@ -48,8 +48,6 @@ let
     ../../nixos/libskk
     ../../nixos/mime-apps
     ../../nixos/wl-clipboard
-    ../../nixos/wofi
-    ../../nixos/cliphist
     ../../nixos/xremap
   ];
 

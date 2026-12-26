@@ -40,7 +40,7 @@ make update llm-agents
 │   ├── common/              # クロスプラットフォーム
 │   │   ├── apps/            # GUI (wezterm, vscode, etc.)
 │   │   └── cli/             # CLI (fish, git, starship, etc.)
-│   ├── nixos/               # Linux 固有 (kwin, wofi, etc.)
+│   ├── nixos/               # Linux固有 (kwin, xremap, etc.)
 │   └── profiles/            # マシン固有のユーザープロファイル
 └── data/                    # 設定データ
 ```
