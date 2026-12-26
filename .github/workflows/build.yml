@@ -29,6 +29,7 @@ jobs:
               {"host": "bisharp", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
               {"host": "xurkitree", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
               {"host": "xurkitree-isucon", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
+              {"host": "umbreon", "os": "ubuntu-latest", "cfg": "nixosConfigurations"},
               {"host": "stakataka", "os": "macos-latest", "cfg": "darwinConfigurations"}
             ]
         run: |

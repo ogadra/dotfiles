@@ -8,6 +8,7 @@
 let
   # Desktop
   desktopSettings = [
+    ../../nixos/settings/desktop/plasma.nix
     ../../nixos/settings/desktop/fonts.nix
     ../../nixos/settings/desktop/i18n.nix
   ];
