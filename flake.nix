@@ -3,7 +3,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nixpkgs-discord = {
-      url = "github:NixOS/nixpkgs/e161b03a294db153820883df51550275f3c62edb";
+      url = "github:NixOS/nixpkgs/daaf2c82275d186ae4cdd58d5a5633ae661c4917";
     };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
