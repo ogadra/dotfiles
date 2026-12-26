@@ -8,10 +8,7 @@
     "Decrease Opacity" = [ ];
     "Edit Tiles" = [ ];
     "Expose" = "Ctrl+F9";
-    "ExposeAll" = [
-      "Ctrl+F10"
-      "Launch (C)"
-    ];
+    "ExposeAll" = "Launch (C)";
     "ExposeClass" = "Ctrl+F7";
     "ExposeClassCurrentDesktop" = [ ];
     "Grid View" = [ ];

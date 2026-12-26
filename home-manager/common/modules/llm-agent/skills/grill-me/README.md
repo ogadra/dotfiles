@@ -13,7 +13,7 @@ Claudeが、計画や設計を詰めるまで質問し続ける。
 - 1回の呼び出しに入る質問
     - 4問ごとに呼び出しを分ける
 
-環境を調べればわかることはサブエージェントに投げる。
+環境を調べればわかることは自分で調べる。
 
 `/grill-me` で呼ぶ。frontmatterに `disable-model-invocation: true` を置いている。
 
@@ -42,6 +42,6 @@ LICENSE    上流のMIT
 |---|---|
 | 1ラウンドに出す質問の選び方 | Work the tree in rounds |
 | 質問の出し方 | Put each question through the AskUserQuestion tool |
-| 自分で調べる範囲 | Dispatch a sub-agent |
+| 自分で調べる範囲 | Inspect the environment yourself |
 | 終わる条件 | The session is done |
 | Claudeが自分で起動するか | frontmatterの `disable-model-invocation` |

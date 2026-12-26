@@ -1,10 +1,12 @@
 {
+  config,
   inputs,
   pkgs,
   username,
   ...
 }:
 let
+  fill = import ../../lib/fill.nix;
   # Desktop
   desktopSettings = [
     ../../nixos/settings/desktop/fonts.nix
@@ -13,6 +15,7 @@ let
 
   # Hardware; bisharp's audio.nix and thunderbolt.nix are ThinkPad-specific, so a desktop skips them
   hardwareSettings = [
+    ../../nixos/settings/hardware/bluetooth.nix
     ../../nixos/settings/hardware/nvidia.nix
   ];
 
@@ -30,6 +33,7 @@ let
   programsSettings = [
     ../../nixos/settings/programs/1password.nix
     ../../nixos/settings/programs/comfyui.nix
+    ../../nixos/settings/programs/obs.nix
     ../../nixos/settings/programs/steam.nix
     ../../nixos/settings/programs/strata.nix
   ];
@@ -47,6 +51,14 @@ let
 in
 {
   networking.hostName = "xurkitree";
+  nix.settings.cores = 20;
+
+  system.activationScripts.nix-gc.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 
   services.openssh.enable = true;
 
@@ -72,10 +84,7 @@ in
 
   # TODO: split file for xremap settings
   hardware.uinput.enable = true;
-  services.udev.extraRules = ''
-    KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess"
-    KERNEL=="event*", NAME="input/%k", MODE="660", GROUP="input"
-  '';
+  services.udev.extraRules = builtins.readFile ./input.rules;
 
   users.users.${username}.extraGroups = [
     "input"

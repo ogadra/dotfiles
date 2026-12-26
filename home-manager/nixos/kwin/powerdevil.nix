@@ -3,7 +3,7 @@
   programs.plasma.powerdevil = {
     AC = {
       autoSuspend.action = "nothing";
-      whenLaptopLidClosed = "doNothing";
+      whenLaptopLidClosed = "lockScreen";
       dimDisplay.enable = false;
       turnOffDisplay.idleTimeout = "never";
     };

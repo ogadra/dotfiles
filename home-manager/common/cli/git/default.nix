@@ -1,23 +1,6 @@
-{
-  username,
-  ...
-}:
-let
-  shared = ../../modules/llm-agent;
-
-  mkHook = name: {
-    source = shared + "/hooks/${name}";
-    executable = true;
-  };
-in
+{ username, ... }:
 {
   home.file.".ssh/allowed_signers".source = ./allowed_signers;
-
-  # Hooks for LLM agent sessions, reached through core.hooksPath in the .gitconfig those sessions load via GIT_CONFIG_GLOBAL.
-  xdg.configFile = {
-    "git/hooks-llm-agent/commit-msg" = mkHook "commit-msg";
-    "git/hooks-llm-agent/pre-commit" = mkHook "pre-commit";
-  };
 
   programs.git = {
     enable = true;

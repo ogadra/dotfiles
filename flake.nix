@@ -2,6 +2,9 @@
   description = "ogadra's Nix Configuration";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs-discord = {
+      url = "github:NixOS/nixpkgs/e161b03a294db153820883df51550275f3c62edb";
+    };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -22,12 +25,31 @@
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
     };
+    grok-build = {
+      url = "github:xai-org/grok-build/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8";
+      flake = false;
+    };
     nix-takt = {
       url = "github:ogadra/nix-takt";
     };
     wezterm = {
       url = "github:wez/wezterm?dir=nix";
       inputs.nixpkgs.follows = "nixpkgs";
+    };
+    pyproject-nix = {
+      url = "github:pyproject-nix/pyproject.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    uv2nix = {
+      url = "github:pyproject-nix/uv2nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.pyproject-nix.follows = "pyproject-nix";
+    };
+    pyproject-build-systems = {
+      url = "github:pyproject-nix/build-system-pkgs";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.pyproject-nix.follows = "pyproject-nix";
+      inputs.uv2nix.follows = "uv2nix";
     };
   };
 
@@ -42,7 +64,6 @@
     let
       supportedSystems = [
         "x86_64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
       forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
@@ -120,14 +141,14 @@
       };
 
       darwinConfigurations = {
-        latias = darwinSystem (darwinSystemArgs {
-          system = "x86_64-darwin";
-          profile = "latias";
-          username = "ogadra";
-        });
         stakataka = darwinSystem (darwinSystemArgs {
           system = "aarch64-darwin";
           profile = "stakataka";
+          username = "ogadra";
+        });
+        wormadam = darwinSystem (darwinSystemArgs {
+          system = "aarch64-darwin";
+          profile = "wormadam";
           username = "ogadra";
         });
       };
@@ -142,8 +163,8 @@
         {
           default = pkgs.mkShell {
             packages = with pkgs; [
+              ast-grep
               gitleaks
-              lefthook
               mypy
               ruff
               uv

@@ -104,7 +104,7 @@
   # Custom status line definition.
   statusLine = {
     type = "command";
-    command = "$HOME/.claude/scripts/statusline.sh";
+    command = "bash $HOME/.claude/scripts/statusline.sh";
     padding = 2;
   };
   # Per-subagent status line definition.

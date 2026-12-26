@@ -39,6 +39,6 @@ Put each question through the AskUserQuestion tool.
 
 At most 4 questions go in one call. Make back-to-back calls inside the same round when you have more than 4 questions on the frontier.
 
-Dispatch a sub-agent when you need a fact from the environment before you can ask a frontier question. Hold only the questions downstream of a running exploration until the sub-agent reports, and ask the rest of the frontier now.
+Inspect the environment yourself when a frontier question depends on facts available there. Ask the remaining questions in the same round.
 
 The session is done when the frontier is empty. Wait for the user to confirm the answers you collected, then act on them.

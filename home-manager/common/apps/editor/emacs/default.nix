@@ -1,6 +1,8 @@
 { pkgs, ... }:
 let
-  emacsPackage = if pkgs.stdenv.hostPlatform.isLinux then pkgs.emacs-pgtk else pkgs.emacs-macport;
+  emacsPackage = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package {
+    inherit pkgs;
+  };
 in
 {
   programs.emacs = {
@@ -58,14 +60,5 @@ in
     defaultEditor = true;
   };
 
-  programs.fish.interactiveShellInit = ''
-    function emacs
-      if contains -- --gui $argv
-        set -l args (string match -v -- "--gui" $argv)
-        emacsclient -c -n -a "" $args
-      else
-        emacsclient -t -a "" $argv
-      end
-    end
-  '';
+  programs.fish.interactiveShellInit = builtins.readFile ./interactiveShellInit.fish;
 }

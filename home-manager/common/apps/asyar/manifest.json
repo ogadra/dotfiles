@@ -1,0 +1,21 @@
+{
+  "version": "0.1.2",
+  "platforms": {
+    "aarch64-darwin": {
+      "app": {
+        "url": "https://github.com/Xoshbin/asyar/releases/download/v0.1.2/asyar_arm64.app.tar.gz",
+        "sha256": "fd58143b31285f446f031b0a76553ec206542ff7f2b2bb1fb7d57bc2d6579746"
+      }
+    },
+    "x86_64-linux": {
+      "app": {
+        "url": "https://github.com/Xoshbin/asyar/releases/download/v0.1.2/asyar_0.1.2_amd64.AppImage",
+        "sha256": "99aa6133655f437ba4cd46d043e1333609bcf34457e5a4aa5636bf2516820c48"
+      },
+      "summon": {
+        "url": "https://github.com/Xoshbin/asyar/releases/download/v0.1.2/asyar-summon_amd64",
+        "sha256": "e4437ead022744122f569996ec463d098c567a583acc73e140eeb6696da24320"
+      }
+    }
+  }
+}

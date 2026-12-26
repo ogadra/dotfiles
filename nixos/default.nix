@@ -32,10 +32,7 @@ let
     ++ homeManagerModules
     # Redirect SNS domains to loopback during the competition
     ++ inputs.nixpkgs.lib.optional isucon {
-      networking.extraHosts = ''
-        127.0.0.1 twitter.com www.twitter.com x.com www.x.com
-        ::1 twitter.com www.twitter.com x.com www.x.com
-      '';
+      networking.extraHosts = builtins.readFile ./extra-hosts;
     };
 in
 {

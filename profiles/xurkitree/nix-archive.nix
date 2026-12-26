@@ -4,6 +4,7 @@
   ...
 }:
 let
+  fill = import ../../lib/fill.nix;
   archiveDir = "/mnt/nix-archive";
 in
 {
@@ -29,11 +30,13 @@ in
     serviceConfig.Type = "oneshot";
     path = [ config.nix.package ];
     # zstd over the default xz because xz takes hours for the ~90 GiB of closures
-    script = ''
-      nix copy --to 'file://${archiveDir}?compression=zstd' \
-        /nix/var/nix/profiles/system-*-link \
-        /home/${username}/.local/state/nix/profiles/*-link
-    '';
+    script =
+      fill ./nix-archive.sh
+        [ "@archiveDir@" "@username@" ]
+        [
+          (archiveDir)
+          (username)
+        ];
   };
 
   # Daily keeps the archive close to current, since a manual run before every GC is easy to forget
