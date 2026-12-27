@@ -144,7 +144,11 @@ rec {
       target = spec.targets.${system};
     in
     if target ? package then
-      pkgs.lib.getVersion (target.package { inherit pkgs inputs; })
+      let
+        pkg = target.package { inherit pkgs inputs; };
+      in
+      # pkgs.lib.getVersion imports inputs.nixpkgs, which this target may not lock
+      pkg.version or (builtins.parseDrvName pkg.name).version
     else if builtins.isString target.version then
       target.version
     else if builtins.isFunction target.version then
