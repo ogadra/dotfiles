@@ -15,8 +15,8 @@ jobs:
   post-status:
     runs-on: ubuntu-latest
     steps:
-      # Posts one `success` per commit. Branches matching FROZEN_BRANCH_GLOB get no status for FREEZE_DAYS after `createdAt`.
-      - name: Post one merge-freeze success on each open PR
+      # A missing status is green in the PR list, so a frozen renovate/* head stays pending for FREEZE_DAYS after createdAt. The same status is not posted again because one context allows 1000 statuses per commit.
+      - name: Post merge-freeze on each open PR
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -28,24 +28,32 @@ jobs:
             --json headRefName,headRefOid,createdAt \
             --jq '.[] | [.headRefName, .headRefOid, .createdAt] | @tsv' \
           | while IFS=$'\t' read -r branch sha created; do
+              state=success
               description="Not under a merge freeze"
               # shellcheck disable=SC2254
               case "$branch" in
                 $FROZEN_BRANCH_GLOB)
                   thaws_at=$(( $(date -u -d "$created" +%s) + FREEZE_DAYS * 86400 ))
                   if [ "$now" -lt "$thaws_at" ]; then
-                    continue
+                    state=pending
+                    description="Frozen until $(date -u -d "@$thaws_at" +'%Y-%m-%d %H:%M UTC')"
+                  else
+                    description="Freeze period is over"
                   fi
-                  description="Freeze period is over"
                   ;;
               esac
               current=$(gh api "repos/$REPO/commits/$sha/status" \
-                --jq '[.statuses[] | select(.context == "merge-freeze") | .state][0] // ""')
-              if [ "$current" = "success" ]; then
+                --jq '[.statuses[] | select(.context == "merge-freeze")][0] // {state:"",description:""} | [.state, .description] | @tsv')
+              current_state=${current%%$'\t'*}
+              current_description=${current#*$'\t'}
+              if [ "$current_state" = "success" ]; then
+                continue
+              fi
+              if [ "$current_state" = "$state" ] && [ "$current_description" = "$description" ]; then
                 continue
               fi
               gh api -X POST "repos/$REPO/statuses/$sha" \
-                -f state=success \
+                -f state="$state" \
                 -f context=merge-freeze \
                 -f description="$description" > /dev/null
             done
