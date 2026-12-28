@@ -4,16 +4,19 @@
   username,
   ...
 }:
+let
+  fill = import ../../lib/fill.nix;
+in
 {
   networking.hostName = "umbreon";
   nix.settings.cores = 8;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
-    (import ../../lib/coerce-string.nix)
-    [
-      (config.nix.package)
-    ]
-  ) (builtins.readFile ./nix-gc.sh);
+  system.activationScripts.nix-gc.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 
   services.openssh.enable = true;
 
