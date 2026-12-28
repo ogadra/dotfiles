@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Input is one git command per stdin line.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -16,8 +15,8 @@ require_review() {
   local repo=$1 remote=$2 src=$3 target=$4 local_sha remote_sha file base hash actual fork
   case "$src" in
     "") return 0 ;;
-    HEAD) local_sha=$(git -C "$repo" rev-parse --verify HEAD) || return 0 ;;
-    *) local_sha=$(git -C "$repo" rev-parse --verify "${src}^{commit}") || return 0 ;;
+    HEAD) local_sha=$(git -C "$repo" rev-parse --verify HEAD) || deny "cannot resolve HEAD." ;;
+    *) local_sha=$(git -C "$repo" rev-parse --verify "${src}^{commit}") || deny "cannot resolve $src." ;;
   esac
   remote_sha=$(git -C "$repo" rev-parse --verify "refs/remotes/$remote/$target" 2>/dev/null || true)
   [ "$local_sha" = "$remote_sha" ] && return 0
