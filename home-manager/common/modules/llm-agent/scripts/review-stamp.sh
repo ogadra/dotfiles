@@ -6,7 +6,17 @@ review_stamp_file() {
   local repo=$1 sha=$2 common id
   common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
   id=$(printf '%s' "$common" | sha256sum | awk '{print $1}')
-  printf '%s/llm-agent/review/%s/%s\n' "$XDG_STATE_HOME" "$id" "$sha"
+  printf '%s/.llm-agent/review/%s/%s\n' "$HOME" "$id" "$sha"
+}
+
+review_forget() {
+  local file dir
+  file=$(review_stamp_file "$1" "$2") || return 0
+  rm -f -- "$file"
+  dir=$(dirname "$file")
+  rmdir "$dir" 2>/dev/null || true
+  rmdir "$(dirname "$dir")" 2>/dev/null || true
+  rmdir "$(dirname "$(dirname "$dir")")" 2>/dev/null || true
 }
 
 review_diff_text() {

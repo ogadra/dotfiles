@@ -15,8 +15,8 @@ class UnreviewedPushTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.state = self.root / "state"
-        self.state.mkdir()
+        self.home = self.root / "home"
+        self.home.mkdir()
         self.repo = self.root / "repo"
         self.git("init", "-b", "main", str(self.repo))
         self.git("-C", str(self.repo), "commit", "--allow-empty", "-m", "base")
@@ -42,7 +42,7 @@ class UnreviewedPushTest(unittest.TestCase):
             "GIT_AUTHOR_EMAIL": "test@example.com",
             "GIT_COMMITTER_NAME": "test",
             "GIT_COMMITTER_EMAIL": "test@example.com",
-            "XDG_STATE_HOME": str(self.state),
+            "HOME": str(self.home),
         }
 
     def git(self, *args: str) -> None:
@@ -87,6 +87,12 @@ class UnreviewedPushTest(unittest.TestCase):
             text=True,
         )
 
+    def stamp_files(self, home: Path | None = None) -> list[Path]:
+        root = (home or self.home) / ".llm-agent" / "review"
+        if not root.is_dir():
+            return []
+        return [path for path in root.rglob("*") if path.is_file()]
+
     def test_push_without_a_review_is_blocked(self) -> None:
         result = self.push("git push -u origin feature")
         self.assertEqual(result.returncode, 2)
@@ -94,8 +100,10 @@ class UnreviewedPushTest(unittest.TestCase):
 
     def test_push_of_a_reviewed_commit_is_allowed(self) -> None:
         self.record(self.base, self.tip)
+        self.assertEqual(len(self.stamp_files()), 1)
         result = self.push("git push -u origin feature")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.stamp_files(), [])
 
     def test_review_that_starts_after_the_remote_is_blocked(self) -> None:
         self.git("-C", str(self.repo), "update-ref", "refs/remotes/origin/feature", self.base)
@@ -108,6 +116,7 @@ class UnreviewedPushTest(unittest.TestCase):
         result = self.push("git push origin feature")
         self.assertEqual(result.returncode, 2)
         self.assertIn("starts after", result.stderr)
+        self.assertEqual(len(self.stamp_files()), 1)
 
     def test_review_from_the_remote_tip_is_allowed(self) -> None:
         self.git("-C", str(self.repo), "update-ref", "refs/remotes/origin/feature", self.base)
@@ -132,7 +141,7 @@ class UnreviewedPushTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertIn("does not contain git diff", result.stderr)
-        self.assertEqual(list(self.state.rglob("*")), [])
+        self.assertEqual(self.stamp_files(), [])
 
     def test_lanes_do_not_record_before_the_reviewers_run(self) -> None:
         diff = subprocess.run(
@@ -153,7 +162,7 @@ class UnreviewedPushTest(unittest.TestCase):
         ).stdout
         context = self.root / "context"
         context.write_text(diff)
-        home = self.root / "home"
+        home = self.root / "empty-home"
         home.mkdir()
         result = subprocess.run(
             ["bash", str(LANES), str(self.repo), str(context), self.base],
@@ -164,4 +173,4 @@ class UnreviewedPushTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertIn("review policy is not readable", result.stderr)
-        self.assertEqual(list(self.state.rglob("*")), [])
+        self.assertEqual(self.stamp_files(home), [])

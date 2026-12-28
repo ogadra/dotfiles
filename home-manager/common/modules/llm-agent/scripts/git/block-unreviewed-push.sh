@@ -19,7 +19,7 @@ require_review() {
     *) local_sha=$(git -C "$repo" rev-parse --verify "${src}^{commit}") || deny "cannot resolve $src." ;;
   esac
   remote_sha=$(git -C "$repo" rev-parse --verify "refs/remotes/$remote/$target" 2>/dev/null || true)
-  [ "$local_sha" = "$remote_sha" ] && return 0
+  [ "$local_sha" = "$remote_sha" ] && { FORGET="$FORGET $local_sha"; return 0; }
   file=$(review_stamp_file "$repo" "$local_sha")
   [ -f "$file" ] || deny "$local_sha has not been reviewed. Run \`/review <worktree> <base>\` before git push."
   base=$(awk '$1 == "base" { print $2 }' "$file")
@@ -30,12 +30,14 @@ require_review() {
   if [ -n "$remote_sha" ]; then
     git -C "$repo" merge-base --is-ancestor "$base" "$remote_sha" \
       || deny "the review of $local_sha starts after commits this push would send. Review from the remote branch or earlier."
+    FORGET="$FORGET $local_sha"
     return 0
   fi
   fork=$(git -C "$repo" merge-base "refs/remotes/$remote/HEAD" "$local_sha" 2>/dev/null) \
     || deny "cannot find $remote/HEAD, so the reviewed range of a new branch cannot be checked."
   git -C "$repo" merge-base --is-ancestor "$base" "$fork" \
     || deny "the review of $local_sha does not cover the commits since $remote/HEAD."
+  FORGET="$FORGET $local_sha"
 }
 
 RUN_CWD=$PWD
@@ -77,6 +79,7 @@ while IFS= read -r SEG; do
   [ -n "$REMOTE" ] || REMOTE=origin
   REFSPECS=${REFSPECS# }
   [ -n "$REFSPECS" ] || REFSPECS=HEAD
+  FORGET=""
   for R in $REFSPECS; do
     R=${R#+}
     case "$R" in
@@ -89,6 +92,9 @@ while IFS= read -r SEG; do
         || deny "cannot name the branch this push updates."
     fi
     require_review "$RUN_CWD" "$REMOTE" "$SRC" "$TARGET"
+  done
+  for sha in $FORGET; do
+    review_forget "$RUN_CWD" "$sha"
   done
 done
 exit 0
