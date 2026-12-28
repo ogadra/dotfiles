@@ -20,7 +20,10 @@ in
       ];
 
   services.openssh.enable = true;
-  users.users.${username}.openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
+  users.users.${username} = {
+    openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
+    shell = pkgs.fish;
+  };
 
   hardware.graphics = {
     enable = true;
@@ -52,6 +55,7 @@ in
   imports = [
     ./disko.nix
     ./hardware-configuration.nix
+    ../../nixos/settings/shell/fish.nix
     ../../nixos/settings/virtualization/docker.nix
   ];
 

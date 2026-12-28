@@ -2,6 +2,7 @@
 let
   commonConfigs = [
     ../../common/cli/direnv
+    ../../common/cli/fish
     ../../common/cli/git
     ../../common/cli/gh
   ];
