@@ -51,6 +51,15 @@
       inputs.pyproject-nix.follows = "pyproject-nix";
       inputs.uv2nix.follows = "uv2nix";
     };
+    disko = {
+      url = "github:nix-community/disko/de5708739256238fb912c62f03988815db89ec9a";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    ogadra-keys = {
+      type = "file";
+      url = "https://github.com/ogadra.keys";
+      flake = false;
+    };
   };
 
   outputs =

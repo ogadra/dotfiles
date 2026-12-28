@@ -1,5 +1,6 @@
 {
   config,
+  inputs,
   pkgs,
   username,
   ...
@@ -19,6 +20,7 @@ in
       ];
 
   services.openssh.enable = true;
+  users.users.${username}.openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
 
   hardware.graphics = {
     enable = true;
@@ -57,6 +59,7 @@ in
   };
 
   imports = [
+    ./disko.nix
     ./hardware-configuration.nix
     ../../nixos/settings/virtualization/docker.nix
   ];

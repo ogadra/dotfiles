@@ -23,20 +23,6 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-label/nixos";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-label/BOOT";
-    fsType = "vfat";
-    options = [
-      "fmask=0077"
-      "dmask=0077"
-    ];
-  };
-
   fileSystems."/mnt/hdd1-nas-hdd" = {
     device = "/dev/disk/by-uuid/821fe3a3-33c3-4c59-a3ec-8810907a7c49";
     fsType = "ext4";
