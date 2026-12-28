@@ -3,11 +3,10 @@ set -u
 
 # Worktrees share one git dir, so a review recorded in one covers a push from another.
 review_stamp_file() {
-  local repo=$1 sha=$2 common id state
+  local repo=$1 sha=$2 common id
   common=$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)
   id=$(printf '%s' "$common" | sha256sum | awk '{print $1}')
-  state=${XDG_STATE_HOME:-$HOME/.local/state}
-  printf '%s/llm-agent/review/%s/%s\n' "$state" "$id" "$sha"
+  printf '%s/llm-agent/review/%s/%s\n' "$XDG_STATE_HOME" "$id" "$sha"
 }
 
 review_diff_text() {
