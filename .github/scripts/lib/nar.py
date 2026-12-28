@@ -47,6 +47,17 @@ def require_public_keys(contents: bytes) -> None:
             raise ValueError("ogadra-keys is not a list of public keys") from error
 
 
+def public_key_fingerprints(contents: bytes) -> list[str]:
+    require_public_keys(contents)
+    fingerprints = []
+    for line in contents.decode().splitlines():
+        fields = line.split(" ")
+        digest = hashlib.sha256(base64.b64decode(fields[1])).digest()
+        encoded = base64.b64encode(digest).decode().rstrip("=")
+        fingerprints.append(f"SHA256:{encoded} {fields[0]}")
+    return fingerprints
+
+
 def file_url(lock_text: str, node: str) -> str:
     locked = json.loads(lock_text)["nodes"][node]["locked"]
     if locked["type"] != "file":

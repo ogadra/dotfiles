@@ -11,21 +11,39 @@ from typing import Any
 from lib.commands import capture, capture_text
 from lib.errors import CommandError
 from lib.github_api import REPO, gh_send
-from lib.nar import file_url, locked_nar_hash, nar_sri, replace_nar_hash, require_public_keys
+from lib.nar import (
+    file_url,
+    locked_nar_hash,
+    nar_sri,
+    public_key_fingerprints,
+    replace_nar_hash,
+    require_public_keys,
+)
 from lib.signing import push_signed
 
 NODE = "ogadra-keys"
 BRANCH = "keys/ogadra-keys"
 COMMIT_MESSAGE = "chore(deps): update ogadra-keys narHash"
 PR_TITLE = "chore(deps): update ogadra-keys"
-PR_BODY = "Updated the narHash of https://github.com/ogadra.keys in flake.lock.\n"
+
+
+def pr_body(fingerprints: list[str]) -> str:
+    keys = "\n".join(f"- `{fingerprint}`" for fingerprint in fingerprints)
+    return (
+        "Updated the narHash of https://github.com/ogadra.keys in flake.lock.\n\n"
+        "Merging this grants SSH access with every key below. "
+        "Check each fingerprint against the keys you expect before merging.\n\n"
+        f"{keys}\n"
+    )
 
 
 def main() -> None:
     if os.environ["GITHUB_ACTIONS"] != "true":
         raise RuntimeError("update_ogadra_keys runs in GitHub Actions")
     main_lock = Path("flake.lock").read_text()
-    new_hash = nar_sri(fetch_keys(file_url(main_lock, NODE)))
+    contents = fetch_keys(file_url(main_lock, NODE))
+    new_hash = nar_sri(contents)
+    body = pr_body(public_key_fingerprints(contents))
     current = locked_nar_hash(main_lock, NODE)
     if current == new_hash:
         close_open(BRANCH)
@@ -33,11 +51,11 @@ def main() -> None:
         return
     existing = branch_lock(BRANCH)
     if existing is not None and same_update(main_lock, existing, new_hash):
-        ensure_pr(BRANCH)
+        ensure_pr(BRANCH, body)
         print(f"{BRANCH} already has {new_hash}")
         return
     publish(replace_nar_hash(main_lock, NODE, new_hash))
-    ensure_pr(BRANCH)
+    ensure_pr(BRANCH, body)
     print(f"{NODE} {current} -> {new_hash}")
 
 
@@ -123,8 +141,11 @@ def head_filter(branch: str) -> str:
     return f"{owner}:{branch}"
 
 
-def ensure_pr(branch: str) -> None:
-    if open_numbers(branch):
+def ensure_pr(branch: str, body: str) -> None:
+    numbers = open_numbers(branch)
+    if numbers:
+        for number in numbers:
+            capture("gh", "pr", "edit", str(number), "--repo", REPO, "--body", body)
         return
     capture(
         "gh",
@@ -139,7 +160,7 @@ def ensure_pr(branch: str) -> None:
         "--title",
         PR_TITLE,
         "--body",
-        PR_BODY,
+        body,
     )
 
 
