@@ -15,7 +15,6 @@ jobs:
   post-status:
     runs-on: ubuntu-latest
     steps:
-      # A missing status is green in the PR list, so a frozen renovate/* head stays pending for FREEZE_DAYS after createdAt. The same status is not posted again because one context allows 1000 statuses per commit.
       - name: Post merge-freeze on each open PR
         env:
           GH_TOKEN: ${{ github.token }}
@@ -35,6 +34,7 @@ jobs:
                 $FROZEN_BRANCH_GLOB)
                   thaws_at=$(( $(date -u -d "$created" +%s) + FREEZE_DAYS * 86400 ))
                   if [ "$now" -lt "$thaws_at" ]; then
+                    # A missing status is green in the PR list
                     state=pending
                     description="Frozen until $(date -u -d "@$thaws_at" +'%Y-%m-%d %H:%M UTC')"
                   else
@@ -46,6 +46,7 @@ jobs:
                 --jq '[.statuses[] | select(.context == "merge-freeze")][0] // {state:"",description:""} | [.state, .description] | @tsv')
               current_state=${current%%$'\t'*}
               current_description=${current#*$'\t'}
+              # One context allows 1000 statuses per commit
               if [ "$current_state" = "success" ]; then
                 continue
               fi
