@@ -44,6 +44,27 @@
         "type": "github"
       }
     },
+    "disko": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1768920986,
+        "narHash": "sha256-CNzzBsRhq7gg4BMBuTDObiWDH/rFYHEuDRVOwCcwXw4=",
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "de5708739256238fb912c62f03988815db89ec9a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "disko",
+        "rev": "de5708739256238fb912c62f03988815db89ec9a",
+        "type": "github"
+      }
+    },
     "flake-parts": {
       "inputs": {
         "nixpkgs-lib": [
@@ -309,6 +330,18 @@
         "type": "github"
       }
     },
+    "ogadra-keys": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-rlR79S6iGbJaAT+qR6X8WXsRpuhPXuULEzgcJg93qHg=",
+        "type": "file",
+        "url": "https://github.com/ogadra.keys"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://github.com/ogadra.keys"
+      }
+    },
     "plasma-manager": {
       "inputs": {
         "home-manager": [
@@ -380,6 +413,7 @@
     },
     "root": {
       "inputs": {
+        "disko": "disko",
         "grok-build": "grok-build",
         "home-manager": "home-manager",
         "llm-agents": "llm-agents",
@@ -387,6 +421,7 @@
         "nix-takt": "nix-takt",
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-discord": "nixpkgs-discord",
+        "ogadra-keys": "ogadra-keys",
         "plasma-manager": "plasma-manager",
         "pyproject-build-systems": "pyproject-build-systems",
         "pyproject-nix": "pyproject-nix",
