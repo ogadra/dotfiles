@@ -15,7 +15,7 @@ from lib.nar import file_url, locked_nar_hash, nar_sri, replace_nar_hash, requir
 from lib.signing import push_signed
 
 NODE = "ogadra-keys"
-BRANCH = "renovate/ogadra-keys"
+BRANCH = "keys/ogadra-keys"
 COMMIT_MESSAGE = "chore(deps): update ogadra-keys narHash"
 PR_TITLE = "chore(deps): update ogadra-keys"
 PR_BODY = "Updated the narHash of https://github.com/ogadra.keys in flake.lock.\n"
