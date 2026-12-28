@@ -19,11 +19,17 @@ in
         (config.nix.package)
       ];
 
-  services.openssh.enable = true;
+  services.openssh = {
+    enable = true;
+    settings = {
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
+  };
   users.users.${username} = {
     openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
     openssh.authorizedKeys.keys = [
-      "ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBFI6tUtpDj5rgj4hR81G8wxoTOHIhJYyYKrCJndEzZuWid2zdRPk3sqk788d4PDAWYRWWJYO2ijWJY7czUIXojP7Un3w4I2eUZws6oyk7WksWUUovj632le/Hq2HDJNsIg== muse-target"
+      ''restrict,from="100.103.219.19" ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBFI6tUtpDj5rgj4hR81G8wxoTOHIhJYyYKrCJndEzZuWid2zdRPk3sqk788d4PDAWYRWWJYO2ijWJY7czUIXojP7Un3w4I2eUZws6oyk7WksWUUovj632le/Hq2HDJNsIg== muse-target''
     ];
     shell = pkgs.fish;
   };
