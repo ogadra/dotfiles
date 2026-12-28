@@ -2,19 +2,36 @@
 # Runs one `agent -p` per perspective in parallel and prints every finding as a single JSON array.
 set -euo pipefail
 
-if [ "$#" -ne 2 ]; then
-  printf 'usage: %s <repo> <review-context-file>\n' "$0" >&2
+if [ "$#" -eq 2 ]; then
+  repo=$1
+  context=$2
+  base=
+elif [ "$#" -eq 3 ]; then
+  repo=$1
+  context=$2
+  base=$3
+else
+  printf 'usage: %s <repo> <review-context-file> [<base>]\n' "$0" >&2
   exit 2
 fi
 
-repo=$1
-context=$2
+# shellcheck source=review-stamp.sh
+. "$(dirname "$0")/review-stamp.sh"
 policy_dir="$HOME/.claude/skills/review/policies"
 perspectives=(absolute-rules stop-slop security architecture code-quality testing ai-antipattern version)
 
 if [[ "$repo" != /* ]] || [ ! -d "$repo" ] || [ ! -r "$context" ]; then
   printf 'repo must be an absolute directory and review context must be readable\n' >&2
   exit 2
+fi
+
+if [ -n "$base" ]; then
+  base_sha=$(git -C "$repo" rev-parse --verify "${base}^{commit}")
+  tip=$(git -C "$repo" rev-parse --verify HEAD)
+  review_context_has_diff "$context" "$repo" "$base_sha" "$tip" || {
+    printf 'review-lanes.sh: context does not contain git diff %s...HEAD\n' "$base" >&2
+    exit 1
+  }
 fi
 
 for perspective in "${perspectives[@]}"; do
@@ -112,6 +129,10 @@ for entry in $running; do
   fi
 done
 [ "$failed" -eq 0 ] || exit 1
+
+if [ -n "$base" ]; then
+  review_record "$repo" "$base_sha" "$tip"
+fi
 
 for perspective in "${perspectives[@]}"; do
   jq --arg perspective "$perspective" \
