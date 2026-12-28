@@ -56,6 +56,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.matrix != '[]'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
@@ -69,13 +70,20 @@ jobs:
         with:
           name: ogadra-dotfiles
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # Patched codex/grok builds exceed the runner memory and get OOM-killed
+      - if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 16G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
       - env:
           ATTR: ${{ matrix.cfg }}."${{ matrix.host }}".config.system.build.toplevel
         run: |
           # Up to 3 retries waiting 30s, 60s, then 120s; only network failures retry, since a build error would fail the same way again
           set -o pipefail
           for attempt in 0 1 2 3; do
-            if nix build --print-out-paths ".#$ATTR" --no-link 2>&1 | tee build.log; then
+            if nix build --print-out-paths ".#$ATTR" --no-link --max-jobs 2 --cores 2 2>&1 | tee build.log; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! grep -q -E 'unable to download|curl error|networking issues' build.log; then
