@@ -8,6 +8,7 @@
   symlinkJoin,
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   pname = "asyar";
   manifest = lib.importJSON ./manifest.json;
   inherit (manifest) version;
@@ -41,12 +42,12 @@ let
 
       app = appimageTools.wrapType2 {
         inherit pname version src;
-        extraInstallCommands = builtins.replaceStrings [ "@contents@" ] (map
-          (import ../../../../lib/coerce-string.nix)
-          [
-            (contents)
-          ]
-        ) (builtins.readFile ./extraInstallCommands.sh);
+        extraInstallCommands =
+          fill ./extraInstallCommands.sh
+            [ "@contents@" ]
+            [
+              (contents)
+            ];
       };
 
       summon = stdenv.mkDerivation {

@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
   let
+    fill = import ../../../../../lib/fill.nix;
     identity = "Local Codesign";
     keychain = "$HOME/Library/Keychains/login.keychain-db";
 
@@ -17,24 +18,22 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     programs.wezterm.package = weztermWithoutApp;
 
     home.activation.createLocalCodesignCert = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@identity@" "@keychain@" "@certRequest@" ] (map
-        (import ../../../../../lib/coerce-string.nix)
+      fill ./createLocalCodesignCert.sh
+        [ "@identity@" "@keychain@" "@certRequest@" ]
         [
           (identity)
           (keychain)
           (certRequest)
         ]
-      ) (builtins.readFile ./createLocalCodesignCert.sh)
     );
 
     home.activation.signWezTerm = lib.hm.dag.entryAfter [ "createLocalCodesignCert" ] (
-      builtins.replaceStrings [ "@wezterm@" "@identity@" ] (map
-        (import ../../../../../lib/coerce-string.nix)
+      fill ./signWezTerm.sh
+        [ "@wezterm@" "@identity@" ]
         [
           (wezterm)
           (identity)
         ]
-      ) (builtins.readFile ./signWezTerm.sh)
     );
   }
 )

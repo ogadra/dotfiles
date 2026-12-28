@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   gui = import ./gui.nix;
   version = gui.targets.aarch64-darwin.version;
   dmgUrl = gui.targets.aarch64-darwin.url;
@@ -18,15 +19,14 @@ in
 
   home.activation.installDiscord = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
-        (import ../../../../lib/coerce-string.nix)
+      fill ./installDiscord.sh
+        [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
         [
           (config.xdg.stateHome)
           (version)
           (dmgUrl)
           (dmgSha256)
         ]
-      ) (builtins.readFile ./installDiscord.sh)
     )
   );
 }

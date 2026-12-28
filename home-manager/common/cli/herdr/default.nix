@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   nerv = import ../../theme/nerv.nix;
 
   herdrBin = "${config.programs.herdr.package}/bin/herdr";
@@ -13,9 +14,12 @@ let
   # /proc/stat counts since boot, so CPU is the busy share of a one-second delta; awk is a parameter because the remote host has no Nix store path
   linuxLoad =
     awk:
-    (builtins.replaceStrings [ "@awk@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (awk)
-    ]) (builtins.readFile ./linuxLoad.sh));
+    (fill ./linuxLoad.sh
+      [ "@awk@" ]
+      [
+        (awk)
+      ]
+    );
 
   # ps reports decayed per-process averages, so summing them avoids top's multi-second sampling; memory_pressure's free share matches Activity Monitor's pressure gauge
   darwinLoad = builtins.readFile ./darwinLoad.sh;
@@ -28,7 +32,8 @@ let
 
   # Rebuilds the active pane's ssh invocation without its remote command; `dest` prints the destination, `exec CMD` runs CMD there
   sshRun = pkgs.writeShellScript "herdr-ssh-run" (
-    builtins.replaceStrings [ "@readArgv@" "@openssh@" ] (map (import ../../../../lib/coerce-string.nix)
+    fill ./herdr-ssh-run.sh
+      [ "@readArgv@" "@openssh@" ]
       [
         (
           if pkgs.stdenv.hostPlatform.isLinux then
@@ -39,19 +44,17 @@ let
         )
         (pkgs.openssh)
       ]
-    ) (builtins.readFile ./herdr-ssh-run.sh)
   );
 
   # Herdr strips escape sequences from command entries, so emit plain text; storage reads the home volume because the macOS root is the sealed system snapshot
   loadSegment = pkgs.writeShellScript "herdr-load-segment" (
-    builtins.replaceStrings [ "@sshRun@" "@remoteLoad@" "@osLoad@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./herdr-load-segment.sh
+      [ "@sshRun@" "@remoteLoad@" "@osLoad@" ]
       [
         (sshRun)
         (remoteLoad)
         (if pkgs.stdenv.hostPlatform.isLinux then linuxLoad "${pkgs.gawk}/bin/awk" else darwinLoad)
       ]
-    ) (builtins.readFile ./herdr-load-segment.sh)
   );
 
   # Prints nothing outside ssh, so herdr drops the segment along with its separator
@@ -61,30 +64,33 @@ let
 
   # The remote's own name when it answers, else the destination the pane's ssh was given
   hostSegment = pkgs.writeShellScript "herdr-host-segment" (
-    builtins.replaceStrings [ "@sshRun@" "@profile@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (sshRun)
-      (lib.escapeShellArg profile)
-    ]) (builtins.readFile ./herdr-host-segment.sh)
+    fill ./herdr-host-segment.sh
+      [ "@sshRun@" "@profile@" ]
+      [
+        (sshRun)
+        (lib.escapeShellArg profile)
+      ]
   );
 
   # Publish the session name as a wezterm user var so its keybinds can drive this window's session; OSC 1337 takes a base64 value
   sessionExec = pkgs.writeShellScript "herdr-session-exec" (
-    builtins.replaceStrings [ "@coreutils@" "@herdrBin@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./herdr-session-exec.sh
+      [ "@coreutils@" "@herdrBin@" ]
       [
         (pkgs.coreutils)
         (herdrBin)
       ]
-    ) (builtins.readFile ./herdr-session-exec.sh)
   );
 
   # Herdr's players take no volume flag, so the gain is baked into the file; 0.267 is a linear amplitude factor, about -11.5dB
   quietSound =
     src:
     pkgs.runCommand "quiet-${baseNameOf src}" { nativeBuildInputs = [ pkgs.ffmpeg-headless ]; } (
-      builtins.replaceStrings [ "@src@" ] (map (import ../../../../lib/coerce-string.nix) [
-        (src)
-      ]) (builtins.readFile ./quiet-sound.sh)
+      fill ./quiet-sound.sh
+        [ "@src@" ]
+        [
+          (src)
+        ]
     );
 
 in
@@ -257,10 +263,10 @@ in
   };
 
   programs.fish.interactiveShellInit =
-    builtins.replaceStrings [ "@herdr-name-tab@" "@sessionExec@" ]
-      (map (import ../../../../lib/coerce-string.nix) [
+    fill ./interactiveShellInit.fish
+      [ "@herdr-name-tab@" "@sessionExec@" ]
+      [
         (../../modules/llm-agent/scripts/herdr-name-tab.sh)
         (sessionExec)
-      ])
-      (builtins.readFile ./interactiveShellInit.fish);
+      ];
 }

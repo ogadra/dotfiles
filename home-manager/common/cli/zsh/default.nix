@@ -1,4 +1,7 @@
 { config, pkgs, ... }:
+let
+  fill = import ../../../../lib/fill.nix;
+in
 {
   programs.zsh = {
     enable = true;
@@ -9,15 +12,15 @@
       # agent() must live in .zshenv so `zsh -c` callers (which skip .zshrc) see it.
       + builtins.readFile ./agent.zsh;
 
-    initContent = builtins.replaceStrings [ "@gomi@" "@clipboard@" "@fzf@" "@gnused@" "@fish@" ] (map
-      (import ../../../../lib/coerce-string.nix)
-      [
-        (pkgs.gomi)
-        (if pkgs.stdenv.hostPlatform.isLinux then "wl-copy" else "pbcopy")
-        (config.programs.fzf.package)
-        (pkgs.gnused)
-        (pkgs.fish)
-      ]
-    ) (builtins.readFile ./initContent.zsh);
+    initContent =
+      fill ./initContent.zsh
+        [ "@gomi@" "@clipboard@" "@fzf@" "@gnused@" "@fish@" ]
+        [
+          (pkgs.gomi)
+          (if pkgs.stdenv.hostPlatform.isLinux then "wl-copy" else "pbcopy")
+          (config.programs.fzf.package)
+          (pkgs.gnused)
+          (pkgs.fish)
+        ];
   };
 }

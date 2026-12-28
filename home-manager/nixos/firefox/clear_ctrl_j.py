@@ -1,11 +1,12 @@
 import configparser
 import json
+import sys
 import tempfile
 from pathlib import Path
 
 
-def default_profile() -> Path:
-    ini = Path.home() / ".mozilla/firefox/profiles.ini"
+def default_profile(root: Path) -> Path:
+    ini = root / "profiles.ini"
     parser = configparser.RawConfigParser()
     parser.read(ini)
     for section in parser.sections():
@@ -13,13 +14,15 @@ def default_profile() -> Path:
             continue
         path = Path(parser.get(section, "Path"))
         if parser.get(section, "IsRelative") == "1":
-            return Path.home() / ".mozilla/firefox" / path
+            return root / path
         return path
-    raise SystemExit("firefox profiles.ini has no default profile")
+    raise SystemExit(f"{ini} has no default profile")
 
 
 def main() -> None:
-    profile = default_profile()
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: clear_ctrl_j.py <firefox-config-dir>")
+    profile = default_profile(Path(sys.argv[1]))
     keys = profile / "customKeys.json"
     profile.mkdir(parents=True, exist_ok=True)
     data = json.loads(keys.read_text()) if keys.is_file() else {}

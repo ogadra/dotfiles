@@ -7,6 +7,9 @@
     # Key repeat rate; lower is faster, 1 is the floor
     KeyRepeat = 2;
 
+    # true sends F1-F12 alone and the media keys while Fn is held; false does the opposite
+    "com.apple.keyboard.fnState" = true;
+
     # true opens the accent panel on hold, false repeats the key instead
     ApplePressAndHoldEnabled = false;
 

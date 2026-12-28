@@ -74,6 +74,9 @@ in
       shared + "/scripts/git/block-default-commit.sh";
     ".grok/scripts/git/block-default-push.sh".source = shared + "/scripts/git/block-default-push.sh";
     ".grok/scripts/git/block-force-push.sh".source = shared + "/scripts/git/block-force-push.sh";
+    ".grok/scripts/git/block-unreviewed-push.sh".source =
+      shared + "/scripts/git/block-unreviewed-push.sh";
+    ".grok/scripts/review-stamp.sh".source = shared + "/scripts/review-stamp.sh";
     ".grok/scripts/git/block-rewrite-pushed.sh".source =
       shared + "/scripts/git/block-rewrite-pushed.sh";
     ".grok/scripts/git/block-unsigned-commit.sh".source =

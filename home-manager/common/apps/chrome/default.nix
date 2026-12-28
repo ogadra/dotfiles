@@ -1,5 +1,6 @@
 { pkgs, lib, ... }:
 let
+  fill = import ../../../../lib/fill.nix;
   chrome = (import ./gui.nix).targets.${pkgs.stdenv.hostPlatform.system}.package { inherit pkgs; };
 in
 {
@@ -7,9 +8,11 @@ in
 
   home.activation.copyGoogleChrome = lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] (
-      builtins.replaceStrings [ "@google-chrome@" ] (map (import ../../../../lib/coerce-string.nix) [
-        (chrome)
-      ]) (builtins.readFile ./copyGoogleChrome.sh)
+      fill ./copyGoogleChrome.sh
+        [ "@google-chrome@" ]
+        [
+          (chrome)
+        ]
     )
   );
 }

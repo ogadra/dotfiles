@@ -1,9 +1,12 @@
 { config, ... }:
+let
+  fill = import ../../lib/fill.nix;
+in
 {
-  security.sudo.extraConfig = builtins.replaceStrings [ "@primaryUser@" ] (map
-    (import ../../lib/coerce-string.nix)
-    [
-      (config.system.primaryUser)
-    ]
-  ) (builtins.readFile ./sudo-extra.conf);
+  security.sudo.extraConfig =
+    fill ./sudo-extra.conf
+      [ "@primaryUser@" ]
+      [
+        (config.system.primaryUser)
+      ];
 }

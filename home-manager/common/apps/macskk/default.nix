@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
   dmgUrl = darwin.url;
@@ -20,13 +21,12 @@ let
     sha256 = "c791f578d1b4040fce282db29bc22b2cc7ea46f83e269fab2e0fa779e2967e40";
   };
   skkJisyoUtf8 = pkgs.runCommand "skk-jisyo-utf8" { } (
-    builtins.replaceStrings [ "@libiconv@" "@skkJisyoEuc@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./skkJisyoUtf8.sh
+      [ "@libiconv@" "@skkJisyoEuc@" ]
       [
         (pkgs.libiconv)
         (skkJisyoEuc)
       ]
-    ) (builtins.readFile ./skkJisyoUtf8.sh)
   );
 
   dictDir = "$HOME/Library/Containers/net.mtgto.inputmethod.macSKK/Data/Documents/Dictionaries";
@@ -40,51 +40,47 @@ let
 
   # Switching does nothing until macSKK finishes loading, and macism exits 0 even when it fails
   selectAsciiScript = pkgs.writeShellScript "macskk-select-ascii" (
-    builtins.replaceStrings [ "@macism@" "@asciiInputSourceId@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./macskk-select-ascii.sh
+      [ "@macism@" "@asciiInputSourceId@" ]
       [
         (pkgs.macism)
         (asciiInputSourceId)
       ]
-    ) (builtins.readFile ./macskk-select-ascii.sh)
   );
 in
 lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
   home.activation.installMacSKK = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings
+    fill ./installMacSKK.sh
       [ "@installDir@" "@appName@" "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
-      (map (import ../../../../lib/coerce-string.nix) [
+      [
         (installDir)
         (appName)
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
         (dmgSha256)
-      ])
-      (builtins.readFile ./installMacSKK.sh)
+      ]
   );
 
   # macOS only creates the sandbox Containers after macSKK's first launch, so skip until it exists and let a later activation place the dictionary
   home.activation.installMacSKKDict = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@dictDir@" "@skkJisyoUtf8@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./installMacSKKDict.sh
+      [ "@dictDir@" "@skkJisyoUtf8@" ]
       [
         (dictDir)
         (skkJisyoUtf8)
       ]
-    ) (builtins.readFile ./installMacSKKDict.sh)
   );
 
   # macSKK re-registers a rediscovered dictionary as EUC-JP and then finds no candidates, so pin the encoding to UTF-8 (String.Encoding.utf8.rawValue=4)
   home.activation.configureMacSKKDictionary = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings [ "@dictDir@" "@bundleId@" "@dictionaries@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./configureMacSKKDictionary.sh
+      [ "@dictDir@" "@bundleId@" "@dictionaries@" ]
       [
         (dictDir)
         (bundleId)
         (./dictionaries.plist)
       ]
-    ) (builtins.readFile ./configureMacSKKDictionary.sh)
   );
 
   # macOS restores the last input mode, so force direct input back at every login
@@ -98,25 +94,23 @@ lib.mkIf (!pkgs.stdenv.hostPlatform.isLinux) {
 
   # A running macSKK or a warm cfprefsd cache swallows or overwrites a `defaults write`, so stop both before writing
   home.activation.configureMacSKKKeyBindings = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings [ "@prefsDir@" "@bundleId@" "@keyBindingSetId@" "@keyBindingSets@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./configureMacSKKKeyBindings.sh
+      [ "@prefsDir@" "@bundleId@" "@keyBindingSetId@" "@keyBindingSets@" ]
       [
         (prefsDir)
         (bundleId)
         (keyBindingSetId)
         (./keyBindingSets.plist)
       ]
-    ) (builtins.readFile ./configureMacSKKKeyBindings.sh)
   );
 
   home.activation.configureMacSKKCompletion = lib.hm.dag.entryAfter [ "signWezTerm" ] (
-    builtins.replaceStrings [ "@prefsDir@" "@bundleId@" "@completionConfirmationTimeLimitMs@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./configureMacSKKCompletion.sh
+      [ "@prefsDir@" "@bundleId@" "@completionConfirmationTimeLimitMs@" ]
       [
         (prefsDir)
         (bundleId)
         (completionConfirmationTimeLimitMs)
       ]
-    ) (builtins.readFile ./configureMacSKKCompletion.sh)
   );
 }

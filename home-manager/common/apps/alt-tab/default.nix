@@ -1,5 +1,6 @@
 { config, lib, ... }:
 let
+  fill = import ../../../../lib/fill.nix;
   # The nixpkgs build is ad-hoc signed, so its cdhash shifts on every rebuild and TCC grants like screen recording lapse with it; the official build is notarized and identified by TeamIdentifier, so the grants stick
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
@@ -109,21 +110,22 @@ in
   };
 
   home.activation.installAltTab = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./installAltTab.sh
+      [ "@stateHome@" "@version@" "@zipUrl@" "@zipSha256@" ]
       [
         (config.xdg.stateHome)
         (version)
         (zipUrl)
         (zipSha256)
       ]
-    ) (builtins.readFile ./installAltTab.sh)
   );
 
   # Shortcuts are NSKeyedArchiver blobs that targets.darwin.defaults cannot write, so import the plist after writeBoundary, which is where that option has already been applied
   home.activation.altTabShortcuts = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@alt-tab-plist@" ] (map (import ../../../../lib/coerce-string.nix) [
-      (./com.lwouis.alt-tab-macos.plist)
-    ]) (builtins.readFile ./altTabShortcuts.sh)
+    fill ./altTabShortcuts.sh
+      [ "@alt-tab-plist@" ]
+      [
+        (./com.lwouis.alt-tab-macos.plist)
+      ]
   );
 }

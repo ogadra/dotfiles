@@ -5,6 +5,9 @@
   username,
   ...
 }:
+let
+  fill = import ../../lib/fill.nix;
+in
 {
   imports = [
     ./power.nix
@@ -13,10 +16,10 @@
   networking.hostName = "stakataka";
   nix.settings.cores = 12;
 
-  system.activationScripts.postActivation.text = builtins.replaceStrings [ "@nixPackage@" ] (map
-    (import ../../lib/coerce-string.nix)
-    [
-      (config.nix.package)
-    ]
-  ) (builtins.readFile ./nix-gc.sh);
+  system.activationScripts.postActivation.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 }

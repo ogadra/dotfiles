@@ -17,6 +17,7 @@
   src,
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   # xai-grok-tools and xai-grok-shell build.rs pin ripgrep 15.0.0 (2025-10-16) and download that release.
   rgVersion = "15.0.0";
   rgAsset =
@@ -32,8 +33,8 @@ let
     }
     .${stdenv.hostPlatform.system};
   rg = runCommand "ripgrep-${rgVersion}-${rgAsset.triple}" { } (
-    builtins.replaceStrings [ "@src@" "@rgVersion@" "@triple@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./rg.sh
+      [ "@src@" "@rgVersion@" "@triple@" ]
       [
         (fetchurl {
           url = "https://github.com/BurntSushi/ripgrep/releases/download/${rgVersion}/ripgrep-${rgVersion}-${rgAsset.triple}.tar.gz";
@@ -42,7 +43,6 @@ let
         (rgVersion)
         (rgAsset.triple)
       ]
-    ) (builtins.readFile ./rg.sh)
   );
   grokJemalloc =
     if stdenv.hostPlatform.isLinux then

@@ -19,13 +19,16 @@ local tab_colors = {
   hover_fg = p.white,
 }
 
+-- The GUI process has no Nix profile on PATH, so a bare `git` is /usr/bin/git and that stub opens the Command Line Tools installer.
+local git_bin = '@gitBin@'
+
 -- Get git branch name
 local function get_git_branch(wezterm, cwd)
   if not cwd then
     return nil
   end
   local success, stdout, stderr = wezterm.run_child_process({
-    'git', '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'
+    git_bin, '-C', cwd, 'rev-parse', '--abbrev-ref', 'HEAD'
   })
   if success then
     return stdout:gsub('%s+$', "")
@@ -48,7 +51,7 @@ local function get_git_root(wezterm, cwd)
     return nil
   end
   local success, stdout, stderr = wezterm.run_child_process({
-    'git', '-C', cwd, 'rev-parse', '--show-toplevel'
+    git_bin, '-C', cwd, 'rev-parse', '--show-toplevel'
   })
   if success then
     return stdout:gsub('%s+$', "")

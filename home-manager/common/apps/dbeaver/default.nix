@@ -1,5 +1,6 @@
 { config, lib, ... }:
 let
+  fill = import ../../../../lib/fill.nix;
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
   dmgUrl = darwin.url;
@@ -7,14 +8,13 @@ let
 in
 {
   home.activation.installDBeaver = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ] (map
-      (import ../../../../lib/coerce-string.nix)
+    fill ./installDBeaver.sh
+      [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" ]
       [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
         (dmgSha256)
       ]
-    ) (builtins.readFile ./installDBeaver.sh)
   );
 }

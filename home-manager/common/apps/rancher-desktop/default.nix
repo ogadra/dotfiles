@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../../lib/fill.nix;
   darwin = (import ./gui.nix).targets.aarch64-darwin;
   version = darwin.version;
   dmgUrl = darwin.url;
@@ -43,9 +44,9 @@ in
   };
 
   home.activation.installRancherDesktop = lib.hm.dag.entryAfter [ "writeBoundary" ] (
-    builtins.replaceStrings
+    fill ./installRancherDesktop.sh
       [ "@stateHome@" "@version@" "@dmgUrl@" "@dmgSha256@" "@settingsFile@" "@mergeSettings@" ]
-      (map (import ../../../../lib/coerce-string.nix) [
+      [
         (config.xdg.stateHome)
         (version)
         (dmgUrl)
@@ -55,7 +56,6 @@ in
           application.startInBackground = true;
           virtualMachine.memoryInGB = 28;
         })
-      ])
-      (builtins.readFile ./installRancherDesktop.sh)
+      ]
   );
 }

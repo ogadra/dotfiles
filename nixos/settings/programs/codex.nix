@@ -5,6 +5,7 @@
   ...
 }:
 let
+  fill = import ../../../lib/fill.nix;
   shared = ../../../home-manager/common/modules/llm-agent;
 in
 {
@@ -14,14 +15,13 @@ in
       source = shared + "/scripts/pre-bash.sh";
     };
     "codex/hooks/rtk-hook.sh".source = pkgs.writeShellScript "codex-managed-rtk-hook" (
-      builtins.replaceStrings [ "@bash@" "@rtk-hook@" "@jq@" ] (map
-        (import ../../../lib/coerce-string.nix)
+      fill ./codex-managed-rtk-hook.sh
+        [ "@bash@" "@rtk-hook@" "@jq@" ]
         [
           (pkgs.bash)
           (shared + "/scripts/rtk-hook.sh")
           (pkgs.jq)
         ]
-      ) (builtins.readFile ./codex-managed-rtk-hook.sh)
     );
     "codex/hooks/normalize.sh" = {
       source = shared + "/scripts/normalize.sh";
@@ -37,6 +37,12 @@ in
     };
     "codex/hooks/git/block-force-push.sh" = {
       source = shared + "/scripts/git/block-force-push.sh";
+    };
+    "codex/hooks/git/block-unreviewed-push.sh" = {
+      source = shared + "/scripts/git/block-unreviewed-push.sh";
+    };
+    "codex/hooks/review-stamp.sh" = {
+      source = shared + "/scripts/review-stamp.sh";
     };
     "codex/hooks/git/block-rewrite-pushed.sh" = {
       source = shared + "/scripts/git/block-rewrite-pushed.sh";

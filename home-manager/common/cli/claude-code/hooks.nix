@@ -126,6 +126,7 @@ in
     ".claude/scripts/orchestrator-lane.sh".source = shared + "/scripts/orchestrator-lane.sh";
     ".claude/scripts/orchestrator-close.sh".source = shared + "/scripts/orchestrator-close.sh";
     ".claude/scripts/review-lanes.sh".source = shared + "/scripts/review-lanes.sh";
+    ".claude/scripts/review-stamp.sh".source = shared + "/scripts/review-stamp.sh";
     ".claude/scripts/orchestrator-flag.sh".source = shared + "/scripts/orchestrator-flag.sh";
     ".claude/scripts/subagent-gate.sh".source = shared + "/scripts/subagent-gate.sh";
     ".claude/scripts/block-herdr-workspace.sh".source = shared + "/scripts/block-herdr-workspace.sh";
@@ -135,6 +136,8 @@ in
       shared + "/scripts/git/block-default-commit.sh";
     ".claude/scripts/git/block-default-push.sh".source = shared + "/scripts/git/block-default-push.sh";
     ".claude/scripts/git/block-force-push.sh".source = shared + "/scripts/git/block-force-push.sh";
+    ".claude/scripts/git/block-unreviewed-push.sh".source =
+      shared + "/scripts/git/block-unreviewed-push.sh";
     ".claude/scripts/git/block-rewrite-pushed.sh".source =
       shared + "/scripts/git/block-rewrite-pushed.sh";
     ".claude/scripts/git/block-unsigned-commit.sh".source =

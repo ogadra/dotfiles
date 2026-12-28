@@ -6,6 +6,7 @@
   ...
 }:
 let
+  fill = import ../../lib/fill.nix;
   # Desktop
   desktopSettings = [
     ../../nixos/settings/desktop/plasma.nix
@@ -52,12 +53,12 @@ in
   networking.hostName = "xurkitree";
   nix.settings.cores = 20;
 
-  system.activationScripts.nix-gc.text = builtins.replaceStrings [ "@nixPackage@" ] (map
-    (import ../../lib/coerce-string.nix)
-    [
-      (config.nix.package)
-    ]
-  ) (builtins.readFile ./nix-gc.sh);
+  system.activationScripts.nix-gc.text =
+    fill ./nix-gc.sh
+      [ "@nixPackage@" ]
+      [
+        (config.nix.package)
+      ];
 
   services.openssh.enable = true;
 
