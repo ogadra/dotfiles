@@ -46,7 +46,6 @@ jobs:
                 --jq '[.statuses[] | select(.context == "merge-freeze")][0] // {state:"",description:""} | [.state, .description] | @tsv')
               current_state=${current%%$'\t'*}
               current_description=${current#*$'\t'}
-              # One context allows 1000 statuses per commit
               if [ "$current_state" = "success" ]; then
                 continue
               fi
