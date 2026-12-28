@@ -4,7 +4,7 @@
 
   disko.devices.disk.nvme = {
     type = "disk";
-    device = "/dev/nvme0n1";
+    device = "/dev/disk/by-id/nvme-Seagate_ZP1000GV30012_7Y000BGS";
     content = {
       type = "gpt";
       partitions = {
