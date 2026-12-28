@@ -77,6 +77,9 @@ in
       shared + "/scripts/git/block-default-push.sh";
     ".config/devin/scripts/git/block-force-push.sh".source =
       shared + "/scripts/git/block-force-push.sh";
+    ".config/devin/scripts/git/block-unreviewed-push.sh".source =
+      shared + "/scripts/git/block-unreviewed-push.sh";
+    ".config/devin/scripts/review-stamp.sh".source = shared + "/scripts/review-stamp.sh";
     ".config/devin/scripts/git/block-rewrite-pushed.sh".source =
       shared + "/scripts/git/block-rewrite-pushed.sh";
     ".config/devin/scripts/git/block-unsigned-commit.sh".source =
