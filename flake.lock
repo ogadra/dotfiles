@@ -333,7 +333,7 @@
     "ogadra-keys": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-oIaR0brOzQf1lLMs+Xa2JaQIOeLAlU+rQ6JajZ5hx7E=",
+        "narHash": "sha256-rlR79S6iGbJaAT+qR6X8WXsRpuhPXuULEzgcJg93qHg=",
         "type": "file",
         "url": "https://github.com/ogadra.keys"
       },
