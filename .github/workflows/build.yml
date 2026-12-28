@@ -73,10 +73,10 @@ jobs:
       # Patched codex/grok builds exceed the runner memory and get OOM-killed
       - if: runner.os == 'Linux'
         run: |
-          sudo fallocate -l 16G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          sudo fallocate -l 16G /swapfile-ci
+          sudo chmod 600 /swapfile-ci
+          sudo mkswap /swapfile-ci
+          sudo swapon /swapfile-ci
       - env:
           ATTR: ${{ matrix.cfg }}."${{ matrix.host }}".config.system.build.toplevel
         run: |
