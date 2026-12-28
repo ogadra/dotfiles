@@ -30,6 +30,12 @@ in
   services.tailscale = {
     enable = true;
     openFirewall = true;
+    extraSetFlags = [ "--netfilter-mode=nodivert" ];
+  };
+
+  systemd.services.tailscaled-set = {
+    wantedBy = [ "multi-user.target" ];
+    serviceConfig.RemainAfterExit = true;
   };
 
   imports = [
