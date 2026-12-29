@@ -1,8 +1,7 @@
 import { spawn } from "node:child_process";
-import { homedir } from "node:os";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-const script = `${homedir()}/.pi/agent/scripts/ensure-strata.sh`;
+const script = "@ensureStrata@";
 
 let ensuring: Promise<void> | undefined;
 
