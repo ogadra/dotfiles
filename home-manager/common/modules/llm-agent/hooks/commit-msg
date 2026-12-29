@@ -3,12 +3,6 @@
 set -u
 
 if [ -z "${CO_AUTHOR:-}" ]; then
-  case "${PI_MODEL:-}" in
-    strata) CO_AUTHOR="Strata <86886444+Niko1221@users.noreply.github.com>" ;;
-  esac
-fi
-
-if [ -z "${CO_AUTHOR:-}" ]; then
   printf 'Rejected: CO_AUTHOR is not set.\n' >&2
   exit 1
 fi
