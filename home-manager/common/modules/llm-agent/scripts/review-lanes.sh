@@ -94,13 +94,14 @@ build_prompt() {
 }
 
 run_reviewer() {
-  local perspective=$1 attempt=1 delay
+  local perspective=$1 attempt=1 delay prompt
+  prompt=$(cat "$tmp/prompt.$perspective")
   while :; do
     if (
       cd "$repo" || exit 1
-      zsh -c 'agent "$@"' agent -p --json-schema "$findings_schema" <"$tmp/prompt.$perspective"
+      agent -p "$prompt" --json-schema "$findings_schema"
     ) >"$tmp/out.$perspective" 2>"$tmp/err.$perspective" \
-      && jq -e '.findings | type == "array"' "$tmp/out.$perspective" >/dev/null; then
+      && jq -e '.text | fromjson | .findings | type == "array"' "$tmp/out.$perspective" >/dev/null; then
       return 0
     fi
     [ "$attempt" -lt "$attempts" ] || return 1
@@ -135,8 +136,8 @@ if [ -n "$base" ]; then
 fi
 
 for perspective in "${perspectives[@]}"; do
-  jq --arg perspective "$perspective" \
-    '.findings | map({perspective: $perspective} + .)' "$tmp/out.$perspective" >"$tmp/json.$perspective"
+  jq -c --arg perspective "$perspective" \
+    '(.text | fromjson).findings | map({perspective: $perspective} + .)' "$tmp/out.$perspective" >"$tmp/json.$perspective"
 done
 
 jq -s 'add' "$tmp"/json.*
