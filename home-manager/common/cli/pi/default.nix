@@ -79,6 +79,7 @@ in
     ".pi/agent/AGENTS.md".source = agentsMdText;
     ".pi/agent/extensions/hooks.ts".source = ./extensions/hooks.ts;
     ".pi/agent/extensions/question.ts".source = ./extensions/question.ts;
+    ".pi/agent/extensions/status.ts".source = ./extensions/status.ts;
     ".pi/agent/extensions/strata.ts".source = ./extensions/strata.ts;
     ".pi/agent/scripts/ensure-strata.sh" = {
       source = ensureStrata;
