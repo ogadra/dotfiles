@@ -12,6 +12,19 @@ let
   provider = "strata";
   model = "strata";
   pi-unwrapped = inputs.pi.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  ensureStrata = pkgs.writeShellScript "pi-ensure-strata" (
+    fill ./ensureStrata.sh
+      [
+        "@systemd@"
+        "@port@"
+        "@autostart@"
+      ]
+      [
+        (pkgs.systemd)
+        "8792"
+        (if isucon then "0" else "1")
+      ]
+  );
   # HK_PROFILE=llm-agent checks commit subjects, and the gitconfig keeps push.default at nothing inside Pi
   pi = pkgs.symlinkJoin {
     name = "pi-wrapped";
@@ -66,6 +79,11 @@ in
     ".pi/agent/AGENTS.md".source = agentsMdText;
     ".pi/agent/extensions/hooks.ts".source = ./extensions/hooks.ts;
     ".pi/agent/extensions/question.ts".source = ./extensions/question.ts;
+    ".pi/agent/extensions/strata.ts".source = ./extensions/strata.ts;
+    ".pi/agent/scripts/ensure-strata.sh" = {
+      source = ensureStrata;
+      executable = true;
+    };
   }
   // lib.optionalAttrs (!isucon) {
     ".pi/agent/RTK.md".source = ../rtk/RTK.md;
