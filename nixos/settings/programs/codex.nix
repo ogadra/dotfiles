@@ -38,6 +38,12 @@ in
     "codex/hooks/git/block-force-push.sh" = {
       source = shared + "/scripts/git/block-force-push.sh";
     };
+    "codex/hooks/git/block-unreviewed-push.sh" = {
+      source = shared + "/scripts/git/block-unreviewed-push.sh";
+    };
+    "codex/hooks/review-stamp.sh" = {
+      source = shared + "/scripts/review-stamp.sh";
+    };
     "codex/hooks/git/block-rewrite-pushed.sh" = {
       source = shared + "/scripts/git/block-rewrite-pushed.sh";
     };
