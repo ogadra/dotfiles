@@ -3,7 +3,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nixpkgs-discord = {
-      url = "github:NixOS/nixpkgs/e161b03a294db153820883df51550275f3c62edb";
+      url = "github:NixOS/nixpkgs/f816e282f9f316cfd67b1f9b94caca4a98b02ae2";
     };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
@@ -50,6 +50,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.pyproject-nix.follows = "pyproject-nix";
       inputs.uv2nix.follows = "uv2nix";
+    };
+    disko = {
+      url = "github:nix-community/disko/de5708739256238fb912c62f03988815db89ec9a";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    ogadra-keys = {
+      type = "file";
+      url = "https://github.com/ogadra.keys";
+      flake = false;
     };
   };
 
@@ -137,6 +146,11 @@
           profile = "xurkitree";
           username = "ogadra";
           isucon = true;
+        });
+        umbreon = nixosSystem (nixosSystemArgs {
+          system = "x86_64-linux";
+          profile = "umbreon";
+          username = "ogadra";
         });
       };
 

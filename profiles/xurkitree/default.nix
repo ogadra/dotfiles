@@ -9,6 +9,7 @@ let
   fill = import ../../lib/fill.nix;
   # Desktop
   desktopSettings = [
+    ../../nixos/settings/desktop/plasma.nix
     ../../nixos/settings/desktop/fonts.nix
     ../../nixos/settings/desktop/i18n.nix
   ];
@@ -86,8 +87,11 @@ in
   hardware.uinput.enable = true;
   services.udev.extraRules = builtins.readFile ./input.rules;
 
-  users.users.${username}.extraGroups = [
-    "input"
-    "uinput"
-  ];
+  users.users.${username} = {
+    extraGroups = [
+      "input"
+      "uinput"
+    ];
+    openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
+  };
 }
