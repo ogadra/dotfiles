@@ -9,7 +9,7 @@ let ensuring: Promise<void> | undefined;
 function ensureStrata(ctx: ExtensionContext): Promise<void> {
   ensuring ??= new Promise<void>((resolve, reject) => {
     ctx.ui.notify("Starting local Strata server…", "info");
-    const child = spawn("bash", [script], { stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn("bash", [script], { stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
