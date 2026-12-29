@@ -33,9 +33,7 @@ let
     postBuild =
       fill ./postBuild.sh
         [ "@hkProfile@" ]
-        [
-          (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent")
-        ];
+        [ (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent") ];
   };
   hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
   agentsMd = import (shared + "/agents-md.nix") {
