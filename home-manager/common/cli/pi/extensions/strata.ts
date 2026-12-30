@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 const script = "@ensureStrata@";
+const strataProvider = "@provider@";
 
 let ensuring: Promise<void> | undefined;
 
@@ -32,7 +33,7 @@ async function maybeEnsure(
   provider: string | undefined,
   ctx: ExtensionContext,
 ): Promise<void> {
-  if (provider === "strata") await ensureStrata(ctx);
+  if (provider === strataProvider) await ensureStrata(ctx);
 }
 
 export default function (pi: ExtensionAPI) {

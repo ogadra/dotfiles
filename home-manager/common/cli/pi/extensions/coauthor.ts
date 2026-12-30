@@ -1,7 +1,9 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+const strataProvider = "@provider@";
+
 const coAuthors: Record<string, string> = {
-  strata: "Strata <86886444+Niko1221@users.noreply.github.com>",
+  [strataProvider]: "Strata <86886444+Niko1221@users.noreply.github.com>",
 };
 
 function setCoAuthor(provider: string | undefined): void {

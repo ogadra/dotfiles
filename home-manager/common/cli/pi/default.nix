@@ -26,7 +26,10 @@ let
       ]
   );
   strataExtension = pkgs.replaceVars ./extensions/strata.ts {
-    inherit ensureStrata;
+    inherit ensureStrata provider;
+  };
+  coauthorExtension = pkgs.replaceVars ./extensions/coauthor.ts {
+    inherit provider;
   };
   # HK_PROFILE=llm-agent checks commit subjects, and the gitconfig keeps push.default at nothing inside Pi
   pi = pkgs.symlinkJoin {
@@ -78,7 +81,7 @@ in
     ".pi/agent/models.json".source = ./models.json;
     ".pi/agent/config/.gitconfig".source = shared + "/.gitconfig";
     ".pi/agent/AGENTS.md".source = agentsMdText;
-    ".pi/agent/extensions/coauthor.ts".source = ./extensions/coauthor.ts;
+    ".pi/agent/extensions/coauthor.ts".source = coauthorExtension;
     ".pi/agent/extensions/hooks.ts".source = ./extensions/hooks.ts;
     ".pi/agent/extensions/question.ts".source = ./extensions/question.ts;
     ".pi/agent/extensions/status.ts".source = ./extensions/status.ts;
