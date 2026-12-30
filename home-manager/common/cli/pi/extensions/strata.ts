@@ -6,7 +6,7 @@ const strataProvider = "@provider@";
 
 let ensuring: Promise<void> | undefined;
 
-function ensureStrata(ctx: ExtensionContext): Promise<void> {
+function startStrata(ctx: ExtensionContext): Promise<void> {
   ensuring ??= new Promise<void>((resolve, reject) => {
     ctx.ui.notify("Starting local Strata server…", "info");
     const child = spawn("bash", [script], { stdio: ["ignore", "ignore", "pipe"] });
@@ -33,7 +33,7 @@ async function maybeEnsure(
   provider: string | undefined,
   ctx: ExtensionContext,
 ): Promise<void> {
-  if (provider === strataProvider) await ensureStrata(ctx);
+  if (provider === strataProvider) await startStrata(ctx);
 }
 
 export default function (pi: ExtensionAPI) {
