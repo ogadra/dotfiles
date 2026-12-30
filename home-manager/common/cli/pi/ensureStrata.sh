@@ -5,7 +5,11 @@ if [ "@autostart@" != 1 ]; then
 fi
 host=127.0.0.1
 port=@port@
-log="${XDG_STATE_HOME:-$HOME/.local/state}/strata/serve.log"
+if [ -z "${XDG_STATE_HOME:-}" ]; then
+  printf 'XDG_STATE_HOME is not set\n' >&2
+  exit 1
+fi
+log="$XDG_STATE_HOME/strata/serve.log"
 unit=strata-serve-autostart.service
 
 port_open() {
