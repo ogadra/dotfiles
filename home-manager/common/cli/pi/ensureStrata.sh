@@ -1,6 +1,7 @@
 set -euo pipefail
 if [ "@autostart@" != 1 ]; then
-  exit 0
+  printf 'Strata autostart is disabled on this host\n' >&2
+  exit 2
 fi
 host=127.0.0.1
 port=@port@
