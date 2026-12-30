@@ -26,8 +26,6 @@ function paint(color: string, text: string): string {
 function homeDir(): string | undefined {
   const home = process.env.HOME;
   if (typeof home === "string" && home.length > 0) return home;
-  const profile = process.env.USERPROFILE;
-  if (typeof profile === "string" && profile.length > 0) return profile;
   return undefined;
 }
 
