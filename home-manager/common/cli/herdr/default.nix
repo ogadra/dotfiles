@@ -99,6 +99,18 @@ in
     enable = true;
     # Patches the nixpkgs build instead of fetching our own release, so nixpkgs bumps carry the patches without a release workflow
     package = pkgs.herdr.overrideAttrs (old: {
+      # zig 0.16 bootstrap C fails on the darwin clang, which errors on the uintptr_t/uint64_t pointer mismatch
+      nativeBuildInputs = map (
+        input:
+        if input.pname or "" == "zig" then
+          input.overrideAttrs (zigOld: {
+            env = (zigOld.env or { }) // {
+              NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types";
+            };
+          })
+        else
+          input
+      ) old.nativeBuildInputs;
       patches = (old.patches or [ ]) ++ [
         ./patches/sidebar-tabs.patch
         ./patches/copy-mode-emacs.patch
