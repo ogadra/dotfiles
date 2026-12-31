@@ -109,7 +109,8 @@ in
             };
             # The declared 8GB build memory bound exceeds the macOS CI runner
             postPatch =
-              (zigOld.postPatch or "") + "substituteInPlace build.zig --replace-fail 8000000000 4000000000\n";
+              (zigOld.postPatch or "")
+              + "substituteInPlace build.zig --replace-fail 8_000_000_000 4_000_000_000 --replace-fail 9_300_000_000 4_000_000_000\n";
           })
         else
           input
