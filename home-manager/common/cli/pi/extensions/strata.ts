@@ -1,12 +1,19 @@
 import { spawn } from "node:child_process";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+  BeforeAgentStartEvent,
+  BeforeAgentStartEventResult,
+  ExtensionAPI,
+  ExtensionContext,
+  ExtensionHandler,
+  ModelSelectEvent,
+} from "@earendil-works/pi-coding-agent";
 
 const script = "@ensureStrata@";
 const strataProvider = "@provider@";
 
 let ensuring: Promise<void> | undefined;
 
-function startStrata(ctx: ExtensionContext): Promise<void> {
+const startStrata = (ctx: ExtensionContext): Promise<void> => {
   ensuring ??= new Promise<void>((resolve, reject) => {
     ctx.ui.notify("Starting local Strata server…", "info");
     const child = spawn("bash", [script], { stdio: ["ignore", "ignore", "pipe"] });
@@ -27,20 +34,29 @@ function startStrata(ctx: ExtensionContext): Promise<void> {
     ensuring = undefined;
   });
   return ensuring;
-}
+};
 
-async function maybeEnsure(
+const maybeEnsure = async (
   provider: string | undefined,
   ctx: ExtensionContext,
-): Promise<void> {
+): Promise<void> => {
   if (provider === strataProvider) await startStrata(ctx);
-}
+};
 
-export default function (pi: ExtensionAPI) {
-  pi.on("model_select", async (event, ctx) => {
-    await maybeEnsure(event.model.provider, ctx);
-  });
-  pi.on("before_agent_start", async (_event, ctx) => {
-    await maybeEnsure(ctx.model?.provider, ctx);
-  });
-}
+const onModelSelect: ExtensionHandler<ModelSelectEvent> = async (event, ctx) => {
+  await maybeEnsure(event.model.provider, ctx);
+};
+
+const onBeforeAgentStart: ExtensionHandler<
+  BeforeAgentStartEvent,
+  BeforeAgentStartEventResult
+> = async (_event, ctx) => {
+  await maybeEnsure(ctx.model?.provider, ctx);
+};
+
+const strataExtension = (pi: ExtensionAPI) => {
+  pi.on("model_select", onModelSelect);
+  pi.on("before_agent_start", onBeforeAgentStart);
+};
+
+export default strataExtension;

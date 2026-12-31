@@ -25,15 +25,15 @@ type Question = {
   options: { label: string; description?: string }[];
 };
 
-function failure(text: string) {
+const failure = (text: string) => {
   return {
     content: [{ type: "text" as const, text }],
     details: { error: text },
     isError: true,
   };
-}
+};
 
-function displays(options: Question["options"]): string[] {
+const displays = (options: Question["options"]): string[] => {
   const seen = new Set<string>();
   const labels: string[] = [];
   for (const option of options) {
@@ -45,9 +45,9 @@ function displays(options: Question["options"]): string[] {
     labels.push(label);
   }
   return labels;
-}
+};
 
-export default function askUserQuestion(pi: ExtensionAPI) {
+const askUserQuestion = (pi: ExtensionAPI) => {
   pi.registerTool({
     name: "AskUserQuestion",
     label: "AskUserQuestion",
@@ -61,7 +61,7 @@ export default function askUserQuestion(pi: ExtensionAPI) {
     ],
     parameters,
     executionMode: "sequential",
-    async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+    execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
       if (!ctx.hasUI) return failure("AskUserQuestion needs an interactive UI.");
       const questions: Question[] = params.questions;
       if (questions.length === 0) return failure("AskUserQuestion received no questions.");
@@ -102,4 +102,6 @@ export default function askUserQuestion(pi: ExtensionAPI) {
       };
     },
   });
-}
+};
+
+export default askUserQuestion;
