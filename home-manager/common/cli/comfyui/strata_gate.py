@@ -27,7 +27,7 @@ def unload_strata(json_data):
             logging.info("strata_gate: unload answered %s", response.status)
     except urllib.error.URLError as error:
         # strata-serve may not be running, and then there is nothing to unload
-        logging.info("strata_gate: Strata did not answer: %s", error)
+        logging.warning("strata_gate: Strata did not answer: %s", error)
     return json_data
 
 
