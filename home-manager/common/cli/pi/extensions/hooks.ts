@@ -6,15 +6,15 @@ const scripts = `${homedir()}/@scriptsPrefix@`;
 
 type HookResult = { status: number; stderr: string; stdout: string };
 
-function sessionId(ctx: ExtensionContext): string {
+const sessionId = (ctx: ExtensionContext): string => {
   const id = ctx.sessionManager.getSessionId();
   if (typeof id !== "string" || id.length === 0) {
     throw new Error("Pi session has no session id");
   }
   return id;
-}
+};
 
-function hookEnv(attended: boolean) {
+const hookEnv = (attended: boolean) => {
   const env = { ...process.env };
   if (attended) {
     env.CLAUDE_CODE_SESSION_ATTENDED = "1";
@@ -22,9 +22,9 @@ function hookEnv(attended: boolean) {
     delete env.CLAUDE_CODE_SESSION_ATTENDED;
   }
   return env;
-}
+};
 
-function run(script: string, payload: unknown, attended: boolean): HookResult {
+const run = (script: string, payload: unknown, attended: boolean): HookResult => {
   const result = spawnSync("bash", [`${scripts}/${script}`], {
     input: JSON.stringify(payload),
     encoding: "utf8",
@@ -39,42 +39,42 @@ function run(script: string, payload: unknown, attended: boolean): HookResult {
     return { status: 1, stderr, stdout };
   }
   return { status: result.status, stderr, stdout };
-}
+};
 
-function reasonText(result: HookResult, script: string): string {
+const reasonText = (result: HookResult, script: string): string => {
   const stderr = result.stderr.trim();
   if (stderr.length > 0) return stderr;
   const stdout = result.stdout.trim();
   if (stdout.length > 0) return stdout;
   return `${script} exited ${result.status}`;
-}
+};
 
-function block(result: HookResult, script: string): { block: true; reason: string } | undefined {
+const block = (result: HookResult, script: string): { block: true; reason: string } | undefined => {
   if (result.status === 0) return undefined;
   return { block: true, reason: reasonText(result, script) };
-}
+};
 
-function commandOf(input: Record<string, unknown>): string {
+const commandOf = (input: Record<string, unknown>): string => {
   const command = input.command;
   if (typeof command !== "string") {
     throw new Error("shell tool call has no command");
   }
   return command;
-}
+};
 
-function pathOf(input: Record<string, unknown>): string | undefined {
+const pathOf = (input: Record<string, unknown>): string | undefined => {
   const path = input.path;
   if (typeof path !== "string" || path.length === 0) return undefined;
   return path;
-}
+};
 
-function invokedOrchestrator(prompt: string): boolean {
+const invokedOrchestrator = (prompt: string): boolean => {
   if (/^\s*\/skill:orchestrator(\s|$)/.test(prompt)) return true;
   if (/^\s*\/orchestrator(\s|$)/.test(prompt)) return true;
   return prompt.includes('<skill name="orchestrator"');
-}
+};
 
-function assistantText(message: { role?: unknown; content?: unknown }): string | undefined {
+const assistantText = (message: { role?: unknown; content?: unknown }): string | undefined => {
   if (message.role !== "assistant" || !Array.isArray(message.content)) return undefined;
   const parts: string[] = [];
   for (const part of message.content) {
@@ -84,9 +84,9 @@ function assistantText(message: { role?: unknown; content?: unknown }): string |
   }
   if (parts.length === 0) return undefined;
   return parts.join("");
-}
+};
 
-function rewrittenCommand(stdout: string): string | undefined {
+const rewrittenCommand = (stdout: string): string | undefined => {
   const text = stdout.trim();
   if (text.length === 0) return undefined;
   let parsed: unknown;
@@ -117,10 +117,10 @@ function rewrittenCommand(stdout: string): string | undefined {
     throw new Error("rtk updated command is not a string");
   }
   return command;
-}
+};
 
 // Pi loads a skill by reading its SKILL.md, and the gate sets the flag only on a Skill call
-function gateToolName(toolName: string, path: string | undefined): string {
+const gateToolName = (toolName: string, path: string | undefined): string => {
   if (toolName === "read" && path !== undefined && path.endsWith("/orchestrator/SKILL.md")) {
     return "Skill";
   }
@@ -141,9 +141,9 @@ function gateToolName(toolName: string, path: string | undefined): string {
     default:
       return toolName;
   }
-}
+};
 
-export default function llmAgentHooks(pi: ExtensionAPI) {
+const llmAgentHooks = (pi: ExtensionAPI) => {
   let stopHookActive = false;
 
   pi.on("tool_call", (event, ctx) => {
@@ -293,4 +293,6 @@ export default function llmAgentHooks(pi: ExtensionAPI) {
       ctx.hasUI,
     );
   });
-}
+};
+
+export default llmAgentHooks;
