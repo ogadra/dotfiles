@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 let
   fill = import ../../../../lib/fill.nix;
+  localServices = import ../../../../lib/local-services.nix;
   # v0.2.10 was released less than 3 days ago
   version = "0.2.9";
   # Control and engine versions shipped in the v0.2.9 release
@@ -57,7 +58,10 @@ let
   dataDir = "Documents/Strata";
 
   # Loopback only: Pi and Open WebUI on this PC are the clients, and Open WebUI is the LAN entry point
-  servePort = 8792;
+  servePort = localServices.strataPort;
+
+  # pi's models.json advertises this same number
+  contextWindow = localServices.strataContext;
 
   # IQ3_S wants ~60 GiB of RAM on this swapless 62 GiB PC, which froze the desktop; 44 GiB leaves ~7 GiB above the desktop's usual ~11 GiB
   memoryMax = "44G";
@@ -71,7 +75,7 @@ let
       pkgs.curl
       pkgs.jq
     ];
-    text = builtins.readFile ./strata-comfyui-yield.sh;
+    text = fill ./strata-comfyui-yield.sh [ "@comfyuiPort@" ] [ (toString localServices.comfyuiPort) ];
   };
 
   # Seconds a ComfyUI job may keep Strata waiting before the request gets a 503
@@ -89,6 +93,7 @@ let
         "@yieldTimeoutS@"
         "@minFreeVramMib@"
         "@servePort@"
+        "@context@"
       ]
       [
         (strataCli)
@@ -98,6 +103,7 @@ let
         (toString yieldTimeoutS)
         (toString minFreeVramMib)
         (toString servePort)
+        (toString contextWindow)
       ]
   );
 

@@ -1,4 +1,4 @@
-comfyui=http://127.0.0.1:8188
+comfyui=http://127.0.0.1:@comfyuiPort@
 # curl exit 7 is a refused connection: no ComfyUI listens, so it holds nothing to give back
 while true; do
   code=0

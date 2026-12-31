@@ -7,7 +7,7 @@ import urllib.request
 from server import PromptServer
 
 # wait=1 lets an answer Strata is writing finish, for up to 300 s
-STRATA_UNLOAD_URL = "http://127.0.0.1:8792/unload?wait=1"
+STRATA_UNLOAD_URL = "http://127.0.0.1:@strataPort@/unload?wait=1"
 # Seconds; a little above Strata's own 300 s wait
 TIMEOUT_S = 310
 

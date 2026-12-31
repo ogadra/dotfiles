@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-const scripts = `${homedir()}/.pi/agent/scripts`;
+const scripts = `${homedir()}/@scriptsPrefix@`;
 
 type HookResult = { status: number; stderr: string; stdout: string };
 

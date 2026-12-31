@@ -2,6 +2,7 @@
 let
   # Open WebUI listens here on every interface, for phones and other PCs on the LAN
   webuiPort = 8793;
+  localServices = import ../../../lib/local-services.nix;
 in
 {
   # A phone-friendly chat UI for Strata, because Strata's own UI refuses host controls from any origin but localhost
@@ -19,7 +20,7 @@ in
         DO_NOT_TRACK = "True";
         SCARF_NO_ANALYTICS = "True";
         # The strata user unit in home-manager/common/cli/strata serves here on loopback only
-        OPENAI_API_BASE_URL = "http://127.0.0.1:8792/v1";
+        OPENAI_API_BASE_URL = "http://127.0.0.1:${toString localServices.strataPort}/v1";
         ENABLE_OLLAMA_API = "False";
       };
     };

@@ -7,7 +7,10 @@
 }:
 let
   fill = import ../../../../lib/fill.nix;
+  localServices = import ../../../../lib/local-services.nix;
   shared = ../../modules/llm-agent;
+  # pre-bash.sh loads every guard beside itself, so hooks.nix installs the tree here and hooks.ts runs it from here
+  scriptsPrefix = ".pi/agent/scripts";
   # The provider key and model id in models.json; strata serve reports this id
   provider = "strata";
   model = "strata";
@@ -21,7 +24,7 @@ let
       ]
       [
         (pkgs.systemd)
-        "8792"
+        (toString localServices.strataPort)
         (if isucon then "0" else "1")
       ]
   );
@@ -41,7 +44,14 @@ let
         [ "@hkProfile@" ]
         [ (lib.optionalString (!isucon) "--set HK_PROFILE llm-agent") ];
   };
-  hooksConfig = import ./hooks.nix { inherit pkgs inputs isucon; };
+  hooksConfig = import ./hooks.nix {
+    inherit
+      pkgs
+      inputs
+      isucon
+      scriptsPrefix
+      ;
+  };
   agentsMd = import (shared + "/agents-md.nix") {
     inherit pkgs isucon;
     questions = ./questions.md;
@@ -77,12 +87,17 @@ in
   home.packages = [ pi ];
 
   home.file = {
-    # Dummy key so a keyless server shows up in /model; 65536 tokens is the --context strata-serve installs with
-    ".pi/agent/models.json".source = ./models.json;
+    # Dummy key so a keyless server shows up in /model; the port and context come from lib/local-services.nix
+    ".pi/agent/models.json".source = pkgs.replaceVars ./models.json {
+      strataPort = toString localServices.strataPort;
+      strataContext = toString localServices.strataContext;
+    };
     ".pi/agent/config/.gitconfig".source = shared + "/.gitconfig";
     ".pi/agent/AGENTS.md".source = agentsMdText;
     ".pi/agent/extensions/coauthor.ts".source = coauthorExtension;
-    ".pi/agent/extensions/hooks.ts".source = ./extensions/hooks.ts;
+    ".pi/agent/extensions/hooks.ts".source = pkgs.replaceVars ./extensions/hooks.ts {
+      inherit scriptsPrefix;
+    };
     ".pi/agent/extensions/question.ts".source = ./extensions/question.ts;
     ".pi/agent/extensions/status.ts".source = ./extensions/status.ts;
     ".pi/agent/extensions/strata.ts".source = strataExtension;
