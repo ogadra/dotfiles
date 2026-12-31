@@ -149,7 +149,7 @@ export default function llmAgentHooks(pi: ExtensionAPI) {
   pi.on("tool_call", (event, ctx) => {
     const attended = ctx.hasUI;
     const sid = sessionId(ctx);
-    const input = event.input as Record<string, unknown>;
+    const input: Record<string, unknown> = event.input;
     if (event.toolName === "agent" || event.toolName === "subagent") {
       const denied = block(
         run(

@@ -63,7 +63,7 @@ export default function askUserQuestion(pi: ExtensionAPI) {
     executionMode: "sequential",
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       if (!ctx.hasUI) return failure("AskUserQuestion needs an interactive UI.");
-      const questions = params.questions as Question[];
+      const questions: Question[] = params.questions;
       if (questions.length === 0) return failure("AskUserQuestion received no questions.");
       const answers: { question: string; selected: string[] }[] = [];
       for (const question of questions) {

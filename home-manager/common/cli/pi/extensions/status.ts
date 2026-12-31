@@ -62,13 +62,16 @@ function costTotal(usage: unknown): number | undefined {
 
 function entryCost(entry: unknown): number | undefined {
   if (typeof entry !== "object" || entry === null || !("type" in entry)) return undefined;
-  const typed = entry as { type?: unknown; usage?: unknown; message?: unknown };
-  if (typed.type === "usage" || typed.type === "branch_summary" || typed.type === "compaction") {
-    return costTotal(typed.usage);
+  const type = entry.type;
+  if (type === "usage" || type === "branch_summary" || type === "compaction") {
+    return "usage" in entry ? costTotal(entry.usage) : undefined;
   }
-  if (typed.type !== "message" || typeof typed.message !== "object" || typed.message === null) return undefined;
-  const message = typed.message as { role?: unknown; usage?: unknown };
-  if (message.role === "assistant" || message.role === "toolResult") return costTotal(message.usage);
+  if (type !== "message" || !("message" in entry)) return undefined;
+  const message = entry.message;
+  if (typeof message !== "object" || message === null || !("role" in message)) return undefined;
+  if (message.role === "assistant" || message.role === "toolResult") {
+    return "usage" in message ? costTotal(message.usage) : undefined;
+  }
   return undefined;
 }
 
