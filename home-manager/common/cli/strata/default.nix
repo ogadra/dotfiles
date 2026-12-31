@@ -1,6 +1,7 @@
 { lib, pkgs, ... }:
 let
   fill = import ../../../../lib/fill.nix;
+  localServices = import ../../../../lib/local-services.nix;
   # v0.2.10 was released less than 3 days ago
   version = "0.2.9";
   # Control and engine versions shipped in the v0.2.9 release
@@ -56,21 +57,53 @@ let
   # Setup downloads the model into this data folder at its own pinned revision and SHA-256, because 84.5 GB in the closure overflows CI runners and cachix
   dataDir = "Documents/Strata";
 
-  # Loopback only: Open WebUI in nixos/settings/programs/strata.nix is the one client and the LAN entry point
-  servePort = 8792;
+  # Loopback only: Pi and Open WebUI on this PC are the clients, and Open WebUI is the LAN entry point
+  servePort = localServices.strataPort;
+
+  # pi's models.json advertises this same number
+  contextWindow = localServices.strataContext;
 
   # IQ3_S wants ~60 GiB of RAM on this swapless 62 GiB PC, which froze the desktop; 44 GiB leaves ~7 GiB above the desktop's usual ~11 GiB
   memoryMax = "44G";
   # Reclaim starts here, a little below the hard cap, so the page cache shrinks before anything is killed
   memoryHigh = "42G";
 
+  # Run by Strata before it loads the model: wait for ComfyUI's jobs, then make it give the VRAM back; only a refused connection ends the wait, since a stopped ComfyUI holds nothing
+  comfyuiYield = pkgs.writeShellApplication {
+    name = "strata-comfyui-yield";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.jq
+    ];
+    text = fill ./strata-comfyui-yield.sh [ "@comfyuiPort@" ] [ (toString localServices.comfyuiPort) ];
+  };
+
+  # Seconds a ComfyUI job may keep Strata waiting before the request gets a 503
+  yieldTimeoutS = 600;
+  # MiB free before loading; below what the model needs at start, so ComfyUI's leftovers refuse the load instead of running it out of memory
+  minFreeVramMib = 12000;
+
   strataServeInner = pkgs.writeShellScript "strata-serve-inner" (
     fill ./strata-serve-inner.sh
-      [ "@strataCli@" "@dataDir@" "@servePort@" ]
+      [
+        "@strataCli@"
+        "@dataDir@"
+        "@jq@"
+        "@comfyuiYield@"
+        "@yieldTimeoutS@"
+        "@minFreeVramMib@"
+        "@servePort@"
+        "@context@"
+      ]
       [
         (strataCli)
         (dataDir)
+        (pkgs.jq)
+        (comfyuiYield)
+        (toString yieldTimeoutS)
+        (toString minFreeVramMib)
         (toString servePort)
+        (toString contextWindow)
       ]
   );
 

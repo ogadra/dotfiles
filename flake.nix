@@ -3,7 +3,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nixpkgs-discord = {
-      url = "github:NixOS/nixpkgs/f816e282f9f316cfd67b1f9b94caca4a98b02ae2";
+      url = "github:NixOS/nixpkgs/1417b54b9c5f208fb6c5a8c08f80984f29416759";
     };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
@@ -29,6 +29,12 @@
       url = "github:xai-org/grok-build/2bdd1d6a6369de0e8c68132ea4539e9abd9e14a8";
       flake = false;
     };
+    # v1.12.0 was released 2026-12-25, under 3 days ago, and ships the semver ReDoS fix GHSA-rfgr-cjwv-66j6
+    pi = {
+      url = "github:earendil-works/pi/58ac65df2476a35430267a9d0c77fb9f9cb9a5a4";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs-darwin-x64.follows = "nixpkgs";
+    };
     nix-takt = {
       url = "github:ogadra/nix-takt";
     };
@@ -50,6 +56,15 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.pyproject-nix.follows = "pyproject-nix";
       inputs.uv2nix.follows = "uv2nix";
+    };
+    disko = {
+      url = "github:nix-community/disko/8eca3aab851775a085ffac33064f23d25af1ae5d";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    ogadra-keys = {
+      type = "file";
+      url = "https://github.com/ogadra.keys";
+      flake = false;
     };
   };
 
@@ -137,6 +152,11 @@
           profile = "xurkitree";
           username = "ogadra";
           isucon = true;
+        });
+        umbreon = nixosSystem (nixosSystemArgs {
+          system = "x86_64-linux";
+          profile = "umbreon";
+          username = "ogadra";
         });
       };
 

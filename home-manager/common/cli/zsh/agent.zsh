@@ -1,6 +1,6 @@
-# Routes `agent` calls to whichever agent CLI spawned the caller (CLAUDECODE marks Claude Code, CODEX_THREAD_ID marks Codex, CHISEL_SESSION_DB marks Devin, GROK_AGENT=1 marks Grok, earlier ones win when nested).
+# Routes `agent` calls to whichever agent CLI spawned the caller (CLAUDECODE marks Claude Code, CODEX_THREAD_ID marks Codex, PI_SESSION_ID marks pi, CHISEL_SESSION_DB marks Devin, GROK_AGENT=1 marks Grok, earlier ones win when nested).
 agent() {
-    if [[ -n $CLAUDECODE || (-z $CODEX_THREAD_ID && -z $CHISEL_SESSION_DB && $GROK_AGENT != 1) ]]; then
+    if [[ -n $CLAUDECODE || (-z $CODEX_THREAD_ID && -z $PI_SESSION_ID && -z $CHISEL_SESSION_DB && $GROK_AGENT != 1) ]]; then
         command claude "$@"
         return
     fi
@@ -11,7 +11,6 @@ agent() {
         while (($#)); do
             case $1 in
                 -p | --print)
-                    print_mode=1
                     shift
                     ;;
                 --json-schema)
@@ -37,7 +36,45 @@ agent() {
         [[ -n $schema_file ]] && command rm -f -- "$schema_file"
         return $ret
     fi
-    # Reached only when GROK_AGENT=1 and the Claude, Codex, and Devin markers are unset.
+    if [[ -n $PI_SESSION_ID ]]; then
+        # `pi -p` has no --json-schema flag, so the schema is folded into the -p prompt; the child inherits PI_PROVIDER/PI_MODEL, so it runs the caller's model.
+        local -a args
+        local schema
+        while (($#)); do
+            case $1 in
+                --json-schema)
+                    schema=$2
+                    shift
+                    (($#)) && shift
+                    ;;
+                -p | --print)
+                    args+=(-p --no-session)
+                    shift
+                    # -p's prompt argument is optional, so a flag or no argument means the prompt is stdin.
+                    if [[ -z ${1-} || $1 == -* ]]; then
+                        args+=("$(cat)")
+                    fi
+                    ;;
+                *)
+                    args+=("$1")
+                    shift
+                    ;;
+            esac
+        done
+        if [[ -n $schema ]]; then
+            local i
+            for ((i = 1; i < $#args; i++)); do
+                # The prompt is the first non-flag argument after -p; without one the schema is dropped
+                if [[ ${args[i]} == -p && ${args[i + 1]} != -* ]]; then
+                    args[i+1]+=$'\n\n'"Reply with only a JSON object conforming to this JSON Schema, without markdown fences:"$'\n'"$schema"
+                    break
+                fi
+            done
+        fi
+        command pi "${args[@]}"
+        return $?
+    fi
+    # Reached only when GROK_AGENT=1 and the Claude, Codex, pi, and Devin markers are unset.
     if [[ -z $CHISEL_SESSION_DB ]]; then
         # grok -p takes the prompt as the option value; --json-schema prints a wrapper and stdout is the structuredOutput object.
         local -a args

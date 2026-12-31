@@ -2,6 +2,7 @@
 let
   appConfigs = [
     ../../common/apps/asyar
+    ../../common/apps/blender
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor
@@ -16,6 +17,7 @@ let
     ../../common/cli/ccusage
     ../../common/cli/claude-code
     ../../common/cli/codex
+    ../../common/cli/comfyui
     ../../common/cli/devin
     ../../common/cli/direnv
     ../../common/cli/fish
@@ -32,6 +34,7 @@ let
     ../../common/cli/hunk
     ../../common/cli/jq
     ../../common/cli/mpv
+    ../../common/cli/pi
     ../../common/cli/rtk
     ../../common/cli/starship
     ../../common/cli/strata
