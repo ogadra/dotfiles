@@ -61,7 +61,16 @@ in
         (config.nix.package)
       ];
 
-  services.openssh.enable = true;
+  services.openssh = {
+    enable = true;
+    hostKeys = [
+      {
+        type = "ecdsa";
+        bits = 521;
+        path = "/etc/ssh/ssh_host_ecdsa_key";
+      }
+    ];
+  };
 
   # Numlock accepts: on, off, none
   services.displayManager.sddm.settings.General.Numlock = "off";

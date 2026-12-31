@@ -11,8 +11,6 @@ in
   home.stateVersion = "25.11";
   imports = commonConfigs;
 
-  programs.git.signing.key = lib.mkForce "~/.ssh/id_ecdsa.pub";
-
   home.packages = with pkgs; [
     curl
     htop
