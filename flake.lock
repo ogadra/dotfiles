@@ -51,17 +51,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1768920986,
-        "narHash": "sha256-CNzzBsRhq7gg4BMBuTDObiWDH/rFYHEuDRVOwCcwXw4=",
+        "lastModified": 1798698284,
+        "narHash": "sha256-QAeC6HlmUwsCD/99BMtaN+iAP7cKx+dgJThEjwyKbn0=",
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "de5708739256238fb912c62f03988815db89ec9a",
+        "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
         "type": "github"
       },
       "original": {
         "owner": "nix-community",
         "repo": "disko",
-        "rev": "de5708739256238fb912c62f03988815db89ec9a",
+        "rev": "8eca3aab851775a085ffac33064f23d25af1ae5d",
         "type": "github"
       }
     },
@@ -269,17 +269,17 @@
     },
     "nixpkgs-discord": {
       "locked": {
-        "lastModified": 1798380368,
-        "narHash": "sha256-xsefLn+scE/+YTpkaxpYx3zBNXVolhKlO42cmp1RRmI=",
+        "lastModified": 1798698693,
+        "narHash": "sha256-FsN0prjtIx7glU6w+9i8I5ABEVO4cFH5+tRh4YTbjLc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f816e282f9f316cfd67b1f9b94caca4a98b02ae2",
+        "rev": "1417b54b9c5f208fb6c5a8c08f80984f29416759",
         "type": "github"
       },
       "original": {
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "f816e282f9f316cfd67b1f9b94caca4a98b02ae2",
+        "rev": "1417b54b9c5f208fb6c5a8c08f80984f29416759",
         "type": "github"
       }
     },
@@ -352,17 +352,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798223198,
-        "narHash": "sha256-ivbJVyL22LtbPofPM7DuOa0G54Vq6iHL6gAtwnRBVfk=",
+        "lastModified": 1798680392,
+        "narHash": "sha256-k32v/57pnsimKz5qYBMOqquIeZADferhtA4YP8O3PuA=",
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+        "rev": "58ac65df2476a35430267a9d0c77fb9f9cb9a5a4",
         "type": "github"
       },
       "original": {
         "owner": "earendil-works",
         "repo": "pi",
-        "rev": "145f6b3a1f9239e82e587ad60a17290227ae1b55",
+        "rev": "58ac65df2476a35430267a9d0c77fb9f9cb9a5a4",
         "type": "github"
       }
     },
