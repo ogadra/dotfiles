@@ -1,5 +1,5 @@
 set -euo pipefail
-@strataCli@/bin/strata install --family qwen --model IQ3_S --context 65536 --vram-reserve-mib 1536 \
+@strataCli@/bin/strata install --family qwen --model IQ3_S --context @context@ --vram-reserve-mib 1536 \
   --low-ram mmap --data-dir "$HOME/@dataDir@" --yes --no-start
 # Setup writes the run config under the install folder, named after the model, and rewrites it on every install, so add the GPU sharing keys afterwards
 config="$HOME/.local/share/strata/install/strata-iq3_s.json"

@@ -93,5 +93,8 @@ in
       "uinput"
     ];
     openssh.authorizedKeys.keyFiles = [ inputs.ogadra-keys ];
+    openssh.authorizedKeys.keys = [
+      "ecdsa-sha2-nistp521 AAAAE2VjZHNhLXNoYTItbmlzdHA1MjEAAAAIbmlzdHA1MjEAAACFBAH8dRpTuV2TAqxvdF9jUkv0FT1An5ESrHeZVQa2XfuiiLsn0cR9a285gJcHNKRn9ebWnjdHNaBIxox3qntpKNpPPgF5CtuSDyhrdCJs5CPT3zFotyNxDVKJPAeGpXU7B1GmYzyZA36FWCkNnExZQ3S1AMfGo+lQC4luILA3OowTIhOPLA== rotom"
+    ];
   };
 }
