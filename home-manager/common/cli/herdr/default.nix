@@ -102,11 +102,14 @@ in
       # zig 0.16 bootstrap C fails on the darwin clang, which errors on the uintptr_t/uint64_t pointer mismatch
       nativeBuildInputs = map (
         input:
-        if input.pname or "" == "zig" then
+        if !pkgs.stdenv.hostPlatform.isLinux && input.pname or "" == "zig" then
           input.overrideAttrs (zigOld: {
             env = (zigOld.env or { }) // {
               NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types";
             };
+            # The declared 8GB build memory bound exceeds the macOS CI runner
+            postPatch =
+              (zigOld.postPatch or "") + "substituteInPlace build.zig --replace-fail 8000000000 4000000000\n";
           })
         else
           input
