@@ -1,6 +1,19 @@
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
-import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+  BeforeAgentStartEvent,
+  BeforeAgentStartEventResult,
+  ExtensionAPI,
+  ExtensionContext,
+  ExtensionHandler,
+  SessionShutdownEvent,
+  ToolCallEvent,
+  ToolCallEventResult,
+  ToolResultEvent,
+  ToolResultEventResult,
+  TurnEndEvent,
+  TurnEndEventResult,
+} from "@earendil-works/pi-coding-agent";
 
 const scripts = `${homedir()}/@scriptsPrefix@`;
 
@@ -146,7 +159,7 @@ const gateToolName = (toolName: string, path: string | undefined): string => {
 const llmAgentHooks = (pi: ExtensionAPI) => {
   let stopHookActive = false;
 
-  pi.on("tool_call", (event, ctx) => {
+  const onToolCall: ExtensionHandler<ToolCallEvent, ToolCallEventResult> = (event, ctx) => {
     const attended = ctx.hasUI;
     const sid = sessionId(ctx);
     const input: Record<string, unknown> = event.input;
@@ -205,9 +218,10 @@ const llmAgentHooks = (pi: ExtensionAPI) => {
       ),
       "orchestrator-gate.sh",
     );
-  });
+  };
 
-  pi.on("tool_result", (event, ctx) => {
+
+  const onToolResult: ExtensionHandler<ToolResultEvent, ToolResultEventResult> = (event, ctx) => {
     if (event.isError) return;
     if (event.toolName !== "write" && event.toolName !== "edit") return;
     const path = pathOf(event.input);
@@ -221,9 +235,10 @@ const llmAgentHooks = (pi: ExtensionAPI) => {
       },
       ctx.hasUI,
     );
-  });
+  };
 
-  pi.on("before_agent_start", (event, ctx) => {
+
+  const onBeforeAgentStart: ExtensionHandler<BeforeAgentStartEvent, BeforeAgentStartEventResult> = (event, ctx) => {
     if (event.messageType !== "user") return;
     stopHookActive = false;
     const payload = {
@@ -247,9 +262,10 @@ const llmAgentHooks = (pi: ExtensionAPI) => {
       },
       ctx.hasUI,
     );
-  });
+  };
 
-  pi.on("turn_end", (event, ctx) => {
+
+  const onTurnEnd: ExtensionHandler<TurnEndEvent, TurnEndEventResult> = (event, ctx) => {
     if (event.outcome !== "completed" || event.toolResults.length > 0) return;
     const text = assistantText(event.message);
     if (text === undefined) return;
@@ -279,9 +295,10 @@ const llmAgentHooks = (pi: ExtensionAPI) => {
       };
     }
     stopHookActive = false;
-  });
+  };
 
-  pi.on("session_shutdown", (_event, ctx) => {
+
+  const onSessionShutdown: ExtensionHandler<SessionShutdownEvent> = (_event, ctx) => {
     stopHookActive = false;
     run(
       "orchestrator-gate.sh",
@@ -292,7 +309,13 @@ const llmAgentHooks = (pi: ExtensionAPI) => {
       },
       ctx.hasUI,
     );
-  });
+  };
+
+  pi.on("tool_call", onToolCall);
+  pi.on("tool_result", onToolResult);
+  pi.on("before_agent_start", onBeforeAgentStart);
+  pi.on("turn_end", onTurnEnd);
+  pi.on("session_shutdown", onSessionShutdown);
 };
 
 export default llmAgentHooks;
