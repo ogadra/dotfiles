@@ -2,6 +2,7 @@
 let
   appConfigs = [
     ../../common/apps/asyar
+    ../../common/apps/blender
     ../../common/apps/chrome
     ../../common/apps/discord
     ../../common/apps/editor
