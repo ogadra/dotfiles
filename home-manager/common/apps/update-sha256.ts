@@ -5,15 +5,15 @@ interface Asset {
   name: string;
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
+const fetchJson = async <T>(url: string): Promise<T> => {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`${url} returned HTTP ${response.status}`);
   }
   return (await response.json()) as T;
-}
+};
 
-async function candidateUrls(template: string): Promise<string[]> {
+const candidateUrls = async (template: string): Promise<string[]> => {
   const github = /^(https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\/([^/]+)\/)/.exec(template);
   if (github !== null) {
     const [, prefix, repo, tag] = github;
@@ -21,7 +21,7 @@ async function candidateUrls(template: string): Promise<string[]> {
     return assets.map((asset) => prefix + asset.name);
   }
   throw new Error(`${file} builds a URL from build on an unsupported host`);
-}
+};
 
 const file = process.argv[2];
 if (file === undefined) {
@@ -29,17 +29,17 @@ if (file === undefined) {
 }
 let source = await readFile(file, "utf8");
 
-function binding(name: string): string {
+const binding = (name: string): string => {
   const value = new RegExp(`^\\s*${name} = "([^"]*)";`, "m").exec(source)?.[1];
   if (value === undefined) {
     throw new Error(`${file} has no ${name}`);
   }
   return value;
-}
+};
 
-function setBinding(name: string, value: string): void {
+const setBinding = (name: string, value: string): void => {
   source = source.replace(new RegExp(`^(\\s*${name} = ")[^"]*(";)`, "m"), `$1${value}$2`);
-}
+};
 
 const version = binding("version");
 let template = binding("url").replaceAll("${version}", version);

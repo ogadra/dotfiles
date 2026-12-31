@@ -19,7 +19,7 @@ const assetNames: Record<string, Record<string, string>> = {
   "x86_64-linux": { app: `asyar_${version}_amd64.AppImage`, summon: "asyar-summon_amd64" },
 };
 
-async function sha256(url: string): Promise<string> {
+const sha256 = async (url: string): Promise<string> => {
   const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`${url} returned HTTP ${response.status}`);
@@ -27,7 +27,7 @@ async function sha256(url: string): Promise<string> {
   return createHash("sha256")
     .update(Buffer.from(await response.arrayBuffer()))
     .digest("hex");
-}
+};
 
 const platforms: Manifest["platforms"] = {};
 for (const [system, roles] of Object.entries(assetNames)) {
