@@ -92,8 +92,8 @@ function rewrittenCommand(stdout: string): string | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
-  } catch {
-    throw new Error("rtk hook returned non-JSON output");
+  } catch (error) {
+    throw new Error("rtk hook returned non-JSON output", { cause: error });
   }
   if (typeof parsed !== "object" || parsed === null) {
     throw new Error("rtk hook returned non-object JSON");
