@@ -64,7 +64,7 @@ let
   # Reclaim starts here, a little below the hard cap, so the page cache shrinks before anything is killed
   memoryHigh = "42G";
 
-  # Run by Strata before it loads the model: wait for ComfyUI's jobs, then make it give the VRAM back; a stopped ComfyUI holds nothing, so curl failing just ends the wait
+  # Run by Strata before it loads the model: wait for ComfyUI's jobs, then make it give the VRAM back; only a refused connection ends the wait, since a stopped ComfyUI holds nothing
   comfyuiYield = pkgs.writeShellApplication {
     name = "strata-comfyui-yield";
     runtimeInputs = [
