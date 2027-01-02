@@ -3,7 +3,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     nixpkgs-discord = {
-      url = "github:NixOS/nixpkgs/1417b54b9c5f208fb6c5a8c08f80984f29416759";
+      url = "github:NixOS/nixpkgs/42e80bdb073e6a841e528a0dac6fc8817b4ed35f";
     };
     nix-darwin = {
       url = "github:LnL7/nix-darwin";
@@ -31,7 +31,7 @@
     };
     # v1.12.0 was released 2026-12-25, under 3 days ago, and ships the semver ReDoS fix GHSA-rfgr-cjwv-66j6
     pi = {
-      url = "github:earendil-works/pi/58ac65df2476a35430267a9d0c77fb9f9cb9a5a4";
+      url = "github:earendil-works/pi/fb582c9f461a7b5711aff99d59de29aff4d0be96";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.nixpkgs-darwin-x64.follows = "nixpkgs";
     };
